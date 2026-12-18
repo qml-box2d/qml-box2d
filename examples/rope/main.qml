@@ -9,7 +9,7 @@ Rectangle {
     width: 800
     height: 600
 
-    readonly property int wallMeasure: 40 
+    readonly property int wallMeasure: 40
     readonly property int ballDiameter: 20
     readonly property int minBallPos: Math.ceil(wallMeasure)
     readonly property int maxBallPos: Math.floor(screen.width - (wallMeasure + ballDiameter))
@@ -54,7 +54,7 @@ Rectangle {
 
     Component {
         id: jointComponent
-        RopeJoint {
+        DistanceJoint {
             localAnchorA: Qt.point(10,10)
             localAnchorB: Qt.point(10,10)
             maxLength: lengthSlider.value

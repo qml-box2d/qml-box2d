@@ -97,8 +97,6 @@ set(QML_BOX2D_SOURCES
     box2draycast.h
     box2drevolutejoint.cpp
     box2drevolutejoint.h
-    box2dropejoint.cpp
-    box2dropejoint.h
     box2dweldjoint.cpp
     box2dweldjoint.h
     box2dwheeljoint.cpp
@@ -151,8 +149,6 @@ PRIVATE
     ${QT_MAJOR_VERSION}::Core
     ${QT_MAJOR_VERSION}::Quick
     ${QT_MAJOR_VERSION}::Qml
-PUBLIC
-    Box2D
 )
 
 if(NOT Qt6_FOUND)
@@ -178,15 +174,25 @@ if(Qt6_FOUND)
 endif()
 
 if(USE_SYSTEM_BOX2D)
-  find_package(Box2D REQUIRED)
-  if(NOT BOX2D_FOUND)
-    message(ERROR "System box2d not found")
+  find_package(box2d 2.4.1 CONFIG REQUIRED)
+  target_link_libraries(${QML_BOX2D_LIBRARY_NAME} PUBLIC box2d::box2d)
+else()
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/box2d/CMakeLists.txt")
+    message(FATAL_ERROR "Run 'git submodule update --init external/box2d' to fetch Box2D")
   endif()
-  target_include_directories(${QML_BOX2D_LIBRARY_NAME} PUBLIC ${BOX2D_INCLUDE_DIR} ${BOX2D_INCLUDE_DIR}/Box2D)
-endif()
 
-if(NOT USE_SYSTEM_BOX2D)
-  add_subdirectory(Box2D)
+  # Keep Box2D static even when building a shared QML plugin.
+  function(add_bundled_box2d)
+    set(BUILD_SHARED_LIBS OFF)
+    set(CMAKE_AUTOMOC OFF)
+    option(BOX2D_BUILD_UNIT_TESTS "Build the Box2D unit tests" OFF)
+    option(BOX2D_BUILD_TESTBED "Build the Box2D testbed" OFF)
+    add_subdirectory(external/box2d EXCLUDE_FROM_ALL)
+    set_target_properties(box2d PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  endfunction()
+
+  add_bundled_box2d()
+  target_link_libraries(${QML_BOX2D_LIBRARY_NAME} PUBLIC box2d)
 endif()
 
 if(BUILD_EXAMPLES)
@@ -194,6 +200,13 @@ if(BUILD_EXAMPLES)
 endif()
 
 include(GNUInstallDirs)
+
+if(NOT USE_SYSTEM_BOX2D)
+  install(
+    FILES external/box2d/LICENSE
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/${PROJECT_NAME}/box2d"
+  )
+endif()
 
 install(
   TARGETS qmlbox2d

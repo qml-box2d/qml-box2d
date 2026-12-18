@@ -14,7 +14,9 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v3
+      uses: actions/checkout@v6
+      with:
+        submodules: recursive
 
     - name: Setup ccache
       uses: hendrikmuhs/ccache-action@v1
@@ -24,7 +26,7 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt update
-        sudo apt install qtbase5-dev qtdeclarative5-dev qtdeclarative5-private-dev qbs
+        sudo apt install -y qtbase5-dev qtdeclarative5-dev qtdeclarative5-private-dev qbs
 
     - name: Setup Qbs
       run: |
@@ -42,7 +44,9 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v3
+      uses: actions/checkout@v6
+      with:
+        submodules: recursive
 
     - name: Setup ccache
       uses: hendrikmuhs/ccache-action@v1
@@ -52,7 +56,9 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt update
-        sudo apt install qtbase5-dev qtdeclarative5-dev qtdeclarative5-private-dev cmake
+        sudo apt install -y qtbase5-dev qtdeclarative5-dev qtdeclarative5-private-dev cmake \
+          qtdeclarative5-dev-tools qml-module-qtquick2 qml-module-qtquick-window2 \
+          qml-module-qtquick-controls2 qml-module-qttest xvfb xauth
 
     - name: Setup CMake
       run: |
@@ -62,6 +68,8 @@ jobs:
       run: |
         cmake --build ${{github.workspace}}/build --config Release
 
+    - name: Test
+      run: xvfb-run -a /usr/lib/qt5/bin/qmltestrunner -import build/bin/plugins -input tests
 
   build-with-cmake-qt6:
     name: Ubuntu (CMake Qt6)
@@ -69,7 +77,9 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v3
+      uses: actions/checkout@v6
+      with:
+        submodules: recursive
 
     - name: Setup ccache
       uses: hendrikmuhs/ccache-action@v1
@@ -79,7 +89,10 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt update
-        sudo apt install qt6-base-dev qt6-declarative-dev qt6-declarative-private-dev cmake libgl1-mesa-dev
+        sudo apt install -y qt6-base-dev qt6-declarative-dev qt6-declarative-private-dev cmake libgl1-mesa-dev \
+          qt6-declarative-dev-tools qml6-module-qtquick qml6-module-qtquick-window \
+          qml6-module-qtquick-controls qml6-module-qtquick-templates \
+          qml6-module-qtqml qml6-module-qtqml-workerscript qml6-module-qttest xvfb xauth
 
     - name: Setup CMake
       run: |
@@ -89,24 +102,34 @@ jobs:
       run: |
         cmake --build ${{github.workspace}}/build --config Release
 
-  build-macos-cmake-qt5:
+    - name: Test
+      run: xvfb-run -a /usr/lib/qt6/bin/qmltestrunner -import build/bin/plugins -input tests
+
+    - name: Test edge rendering at double scale
+      env:
+        QT_SCALE_FACTOR: '2'
+      run: xvfb-run -a /usr/lib/qt6/bin/qmltestrunner -import build/bin/plugins -input tests Box2D::test_edgeEndpoints
+
+  build-macos-cmake-qt6:
     name: macOS
     runs-on: macos-latest
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v6
+      with:
+        submodules: recursive
 
     - name: Install Qt
       uses: jurplel/install-qt-action@v4
       with:
-        version: '6.5.3'
+        version: '6.11.2'
         host: 'mac'
         target: 'desktop'
         dir: '${{github.workspace}}/qt/'
         install-deps: 'true'
 
     - name: Configure CMake
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_PREFIX_PATH="${{env.Qt5_Dir}}" -DQt5_DIR=${{env.Qt5_Dir}}/lib/cmake/Qt5/ -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
+      run: cmake -B build -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
 
     - name: Build
       run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
@@ -116,7 +139,9 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v6
+      with:
+        submodules: recursive
 
     - name: Install Qt
       uses: jurplel/install-qt-action@v4

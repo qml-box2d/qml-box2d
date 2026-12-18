@@ -12,17 +12,44 @@ in a directory of which the parent is added as import path.
 
 ### Installing
 
+    git submodule update --init external/box2d
     mkdir build
     cd build
     cmake ..
     cmake --build . (or "make")
     cmake --build . --target install (or "make install")
 
+If you distribute the plugin with bundled Box2D, include
+`external/box2d/LICENSE` with it.
+
 Multiple CMake options exist:
 * USE_QT6 (ON by default) to use Qt6 if it is installed. If set to OFF or Qt6 is not installed, it will look for Qt5 (5.12 minimal).
-* USE_SYSTEM_BOX2D (OFF by default) to use the system box2D library if already installed. Note that it only works for Box2D 2.3.1.
+* USE_SYSTEM_BOX2D (OFF by default) to use an installed Box2D 2.x library (2.4.1 or later). You can skip the submodule step in this case.
 * BUILD_EXAMPLES (ON by default) to build the examples along with the plugin. It will generate a binary `box2qml-examples` in the `bin` folder that you can run.
 * BUILD_SHARED_LIBS (ON by default) to build either a STATIC or SHARED library.
+
+### Updating to Box2D 2.4
+
+* Rename `Body.active` to `Body.enabled`.
+* Chains collide on one side. In QML coordinates, a chain running from right
+  to left supports bodies above it. Reverse the vertices to change sides,
+  or use an `Edge` for two-sided collisions.
+* **`DistanceJoint.length` alone no longer holds bodies a fixed distance apart.**
+  It sets the spring's rest length and has no effect at zero stiffness.
+  For a rigid connection, set both `minLength` and `maxLength` to the
+  desired distance in pixels.
+* Replace `RopeJoint` with `DistanceJoint` and set only `maxLength` in pixels.
+* Spring joints now take `stiffness` and `damping`. To convert a frequency
+  and damping ratio using the connected bodies, use
+  `onCreated: setLinearStiffness(5, 0.8)` on a mouse, distance or wheel
+  joint. For a weld joint, use `setAngularStiffness` instead.
+
+### Running the tests
+
+After building the shared plugin, run the matching Qt version's test runner
+from the repository root.
+
+    qmltestrunner -import build/bin/plugins -input tests
 
 ### Installing on Debian
 

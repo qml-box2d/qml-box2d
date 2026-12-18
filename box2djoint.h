@@ -31,7 +31,7 @@
 #include <QPointF>
 #include <QQmlParserStatus>
 
-#include <Box2D.h>
+#include <box2d/box2d.h>
 
 class b2World;
 class Box2DBody;
@@ -91,6 +91,19 @@ public:
 protected:
     virtual b2Joint *createJoint() = 0;
     void initializeJointDef(b2JointDef &def);
+
+    template<typename Joint, typename Calculate>
+    static void applyStiffness(Joint *wrapper, Calculate calculate,
+                               float frequencyHz, float dampingRatio)
+    {
+        if (auto joint = wrapper->joint()) {
+            float stiffness, damping;
+            calculate(stiffness, damping, frequencyHz, dampingRatio,
+                      joint->GetBodyA(), joint->GetBodyB());
+            wrapper->setStiffness(stiffness);
+            wrapper->setDamping(damping);
+        }
+    }
 
 private slots:
     void bodyACreated();
@@ -154,7 +167,7 @@ inline b2Joint *Box2DJoint::joint() const
  */
 inline Box2DJoint *toBox2DJoint(b2Joint *joint)
 {
-    return static_cast<Box2DJoint*>(joint->GetUserData());
+    return reinterpret_cast<Box2DJoint*>(joint->GetUserData().pointer);
 }
 
 

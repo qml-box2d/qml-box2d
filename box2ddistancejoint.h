@@ -27,7 +27,7 @@
 #define BOX2DDISTANCEJOINT_H
 
 #include "box2djoint.h"
-#include <Box2D.h>
+#include <box2d/box2d.h>
 
 class Box2DDistanceJoint : public Box2DJoint
 {
@@ -36,8 +36,10 @@ class Box2DDistanceJoint : public Box2DJoint
     Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
     Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
     Q_PROPERTY(float length READ length WRITE setLength NOTIFY lengthChanged)
-    Q_PROPERTY(float frequencyHz READ frequencyHz WRITE setFrequencyHz NOTIFY frequencyHzChanged)
-    Q_PROPERTY(float dampingRatio READ dampingRatio WRITE setDampingRatio NOTIFY dampingRatioChanged)
+    Q_PROPERTY(float minLength READ minLength WRITE setMinLength NOTIFY minLengthChanged)
+    Q_PROPERTY(float maxLength READ maxLength WRITE setMaxLength NOTIFY maxLengthChanged)
+    Q_PROPERTY(float stiffness READ stiffness WRITE setStiffness NOTIFY stiffnessChanged)
+    Q_PROPERTY(float damping READ damping WRITE setDamping NOTIFY dampingChanged)
 
 public:
     explicit Box2DDistanceJoint(QObject *parent = nullptr);
@@ -51,33 +53,47 @@ public:
     float length() const;
     void setLength(float length);
 
-    float frequencyHz() const;
-    void setFrequencyHz(float frequencyHz);
+    float minLength() const;
+    void setMinLength(float minLength);
 
-    float dampingRatio() const;
-    void setDampingRatio(float dampingRatio);
+    float maxLength() const;
+    void setMaxLength(float maxLength);
+
+    float stiffness() const;
+    void setStiffness(float stiffness);
+
+    float damping() const;
+    void setDamping(float damping);
 
     b2DistanceJoint *distanceJoint() const;
 
-    Q_INVOKABLE QPointF getReactionForce(float32 inv_dt) const;
-    Q_INVOKABLE float getReactionTorque(float32 inv_dt) const;
+    Q_INVOKABLE void setLinearStiffness(float frequencyHz, float dampingRatio);
+    Q_INVOKABLE QPointF getReactionForce(float inv_dt) const;
+    Q_INVOKABLE float getReactionTorque(float inv_dt) const;
 
 signals:
     void localAnchorAChanged();
     void localAnchorBChanged();
     void lengthChanged();
-    void frequencyHzChanged();
-    void dampingRatioChanged();
+    void minLengthChanged();
+    void maxLengthChanged();
+    void stiffnessChanged();
+    void dampingChanged();
 
 protected:
     b2Joint *createJoint() override;
 
 private:
+    float maxLengthMeters() const;
+    void updateLimits();
+
     QPointF m_localAnchorA;
     QPointF m_localAnchorB;
     float m_length;
-    float m_frequencyHz;
-    float m_dampingRatio;
+    float m_minLength;
+    float m_maxLength;
+    float m_stiffness;
+    float m_damping;
     bool m_defaultLocalAnchorA;
     bool m_defaultLocalAnchorB;
     bool m_defaultLength;
@@ -98,14 +114,24 @@ inline float Box2DDistanceJoint::length() const
     return m_length;
 }
 
-inline float Box2DDistanceJoint::frequencyHz() const
+inline float Box2DDistanceJoint::minLength() const
 {
-    return m_frequencyHz;
+    return m_minLength;
 }
 
-inline float Box2DDistanceJoint::dampingRatio() const
+inline float Box2DDistanceJoint::maxLength() const
 {
-    return m_dampingRatio;
+    return m_maxLength;
+}
+
+inline float Box2DDistanceJoint::stiffness() const
+{
+    return m_stiffness;
+}
+
+inline float Box2DDistanceJoint::damping() const
+{
+    return m_damping;
 }
 
 inline b2DistanceJoint *Box2DDistanceJoint::distanceJoint() const
