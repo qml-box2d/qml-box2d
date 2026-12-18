@@ -402,8 +402,12 @@ b2Shape *Box2DChain::createShape()
     if (mLoop) {
         shape->CreateLoop(vertices.data(), count);
     } else {
-        const b2Vec2 prevVertex = mPrevVertexFlag ? mBody->world()->toMeters(mPrevVertex) : b2Vec2();
-        const b2Vec2 nextVertex = mNextVertexFlag ? mBody->world()->toMeters(mNextVertex) : b2Vec2();
+        // Continue each end segment in a straight line unless the caller
+        // supplied a ghost vertex connecting it to another chain.
+        const b2Vec2 prevVertex = mPrevVertexFlag ? mBody->world()->toMeters(mPrevVertex)
+                                                : 2.0f * vertices[0] - vertices[1];
+        const b2Vec2 nextVertex = mNextVertexFlag ? mBody->world()->toMeters(mNextVertex)
+                                                : 2.0f * vertices[count - 1] - vertices[count - 2];
         shape->CreateChain(vertices.data(), count, prevVertex, nextVertex);
     }
 

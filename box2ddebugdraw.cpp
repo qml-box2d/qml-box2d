@@ -36,6 +36,7 @@
 #include <QPainter>
 #include <QSGNode>
 #include <QSGFlatColorMaterial>
+#include <QSGSimpleRectNode>
 #include <QtCore/qmath.h>
 
 class DebugDraw : public b2Draw
@@ -56,8 +57,7 @@ public:
     void DrawSegment(const b2Vec2 &p1, const b2Vec2 &p2,
                      const b2Color &color) override;
     void DrawTransform(const b2Transform &xf) override;
-    void DrawPoint(const b2Vec2 &p, float size,
-                     const b2Color &color) override;
+    void DrawPoint(const b2Vec2 &p, float size, const b2Color &color) override;
 
     void setAxisScale(qreal axisScale);
 
@@ -271,17 +271,10 @@ void DebugDraw::DrawTransform(const b2Transform &xf)
 
 void DebugDraw::DrawPoint(const b2Vec2 &p, float size, const b2Color &color)
 {
-    // TODO Check
-    QPointF pInPixels = mWorld.toPixels(p);
-
-    QSGGeometry *geometry = new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(), 2);
-    geometry->setDrawingMode(QSGGeometry::DrawPoints);
-    geometry->setLineWidth(size);
-
-    geometry->vertexDataAsPoint2D()[0].set(pInPixels.x(), pInPixels.y());
-
-    createNode(geometry, toQColor(color));
-
+    // Box2D supplies the point size in pixels. Line width doesn't size points.
+    QRectF rect(0, 0, size, size);
+    rect.moveCenter(mWorld.toPixels(p));
+    mRoot->appendChildNode(new QSGSimpleRectNode(rect, toQColor(color)));
 }
 
 void DebugDraw::setAxisScale(qreal axisScale)

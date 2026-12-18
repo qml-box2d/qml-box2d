@@ -6,6 +6,10 @@ Rectangle {
     width: 800
     height: 600
 
+    function createBox(x, y) {
+        return rectComponent.createObject(physicsRoot, { x: x, y: y })
+    }
+
     Component {
         id: rectComponent
         RectangleBoxBody {
@@ -212,14 +216,15 @@ Rectangle {
             height: 450
             world: physicsWorld
             fixtures: [
+                // Chains collide on one side. Both walls must face into the tube.
                 Chain {
                     vertices: [
-                        Qt.point(0,60),
-                        Qt.point(170,60),
-                        Qt.point(180,70),
-                        Qt.point(180,350),
+                        Qt.point(170,430),
                         Qt.point(170,400),
-                        Qt.point(170,430)
+                        Qt.point(180,350),
+                        Qt.point(180,70),
+                        Qt.point(170,60),
+                        Qt.point(0,60)
                     ]
                 },
                 Chain {
@@ -326,11 +331,7 @@ Rectangle {
             interval: 2000
             running: true
             repeat: true
-            onTriggered: {
-                var newBox = rectComponent.createObject(physicsRoot);
-                newBox.x = 60 + (Math.random() * 300);
-                newBox.y = 200;
-            }
+            onTriggered: createBox(60 + Math.random() * 300, 200)
         }
 
         DebugDraw {
