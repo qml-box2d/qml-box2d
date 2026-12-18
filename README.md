@@ -21,7 +21,7 @@ in a directory of which the parent is added as import path.
 
 Multiple CMake options exist:
 * USE_QT6 (ON by default) to use Qt6 if it is installed. If set to OFF or Qt6 is not installed, it will look for Qt5 (5.12 minimal).
-* USE_SYSTEM_BOX2D (OFF by default) to use an installed Box2D 2.4 library instead of the bundled 2.4.1 submodule. You can skip the submodule step in this case.
+* USE_SYSTEM_BOX2D (OFF by default) to use an installed Box2D 2.x library (2.4.1 or later). You can skip the submodule step in this case.
 * BUILD_EXAMPLES (ON by default) to build the examples along with the plugin. It will generate a binary `box2qml-examples` in the `bin` folder that you can run.
 * BUILD_SHARED_LIBS (ON by default) to build either a STATIC or SHARED library.
 

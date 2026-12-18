@@ -174,7 +174,7 @@ if(Qt6_FOUND)
 endif()
 
 if(USE_SYSTEM_BOX2D)
-  find_package(box2d 2.4 CONFIG REQUIRED)
+  find_package(box2d 2.4.1 CONFIG REQUIRED)
   target_link_libraries(${QML_BOX2D_LIBRARY_NAME} PUBLIC box2d::box2d)
 else()
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/box2d/CMakeLists.txt")
