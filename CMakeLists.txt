@@ -174,33 +174,25 @@ if(Qt6_FOUND)
 endif()
 
 if(USE_SYSTEM_BOX2D)
-  find_package(box2d REQUIRED)
-  if(NOT TARGET box2d::box2d)
-    message(FATAL_ERROR "System box2d not found")
-  endif()
+  find_package(box2d 2.4 CONFIG REQUIRED)
   target_link_libraries(${QML_BOX2D_LIBRARY_NAME} PUBLIC box2d::box2d)
-endif()
-
-if(NOT USE_SYSTEM_BOX2D)
-  # make sure submodule is up2date
-  find_package(Git)
-  if(GIT_FOUND)
-    execute_process(COMMAND ${GIT_EXECUTABLE} submodule update --init WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+else()
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/box2d/CMakeLists.txt")
+    message(FATAL_ERROR "Run 'git submodule update --init external/box2d' to fetch Box2D")
   endif()
 
-  include(ExternalProject)
-  ExternalProject_Add(box2d-external
-    DOWNLOAD_COMMAND ""
-    SOURCE_DIR ${CMAKE_SOURCE_DIR}/external/box2d
-    CMAKE_ARGS -DBOX2D_BUILD_UNIT_TESTS=OFF;-DBOX2D_BUILD_TESTBED=OFF;-DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
-    BUILD_ALWAYS ON
-  )
-  target_include_directories(${QML_BOX2D_LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/external/box2d/include)
-  ExternalProject_Get_property(box2d-external INSTALL_DIR)
-  add_library(box2d-local STATIC IMPORTED)
-  set_target_properties(box2d-local PROPERTIES IMPORTED_LOCATION ${INSTALL_DIR}/lib/libbox2d.a)
-  target_link_libraries(${QML_BOX2D_LIBRARY_NAME} PUBLIC box2d-local)
-  add_dependencies(${QML_BOX2D_LIBRARY_NAME} box2d-external)
+  # Keep Box2D static even when building a shared QML plugin.
+  function(add_bundled_box2d)
+    set(BUILD_SHARED_LIBS OFF)
+    set(CMAKE_AUTOMOC OFF)
+    option(BOX2D_BUILD_UNIT_TESTS "Build the Box2D unit tests" OFF)
+    option(BOX2D_BUILD_TESTBED "Build the Box2D testbed" OFF)
+    add_subdirectory(external/box2d EXCLUDE_FROM_ALL)
+    set_target_properties(box2d PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  endfunction()
+
+  add_bundled_box2d()
+  target_link_libraries(${QML_BOX2D_LIBRARY_NAME} PUBLIC box2d)
 endif()
 
 if(BUILD_EXAMPLES)
