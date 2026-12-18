@@ -201,6 +201,13 @@ endif()
 
 include(GNUInstallDirs)
 
+if(NOT USE_SYSTEM_BOX2D)
+  install(
+    FILES external/box2d/LICENSE
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/${PROJECT_NAME}/box2d"
+  )
+endif()
+
 install(
   TARGETS qmlbox2d
   DESTINATION "${CMAKE_INSTALL_LIBDIR}/Box2D"

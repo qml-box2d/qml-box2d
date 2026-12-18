@@ -10,6 +10,11 @@ Project {
         cpp.includePaths: ["external/box2d/include", "external/box2d/src"]
 
         Group { qbs.install: true; fileTagsFilter: product.type;}
+        Group {
+            files: ["external/box2d/LICENSE"]
+            qbs.install: true
+            qbs.installDir: "share/licenses/qmlbox2d/box2d"
+        }
     }
 
     DynamicLibrary {
