@@ -36,6 +36,8 @@ class Box2DDistanceJoint : public Box2DJoint
     Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
     Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
     Q_PROPERTY(float length READ length WRITE setLength NOTIFY lengthChanged)
+    Q_PROPERTY(float minLength READ minLength WRITE setMinLength NOTIFY minLengthChanged)
+    Q_PROPERTY(float maxLength READ maxLength WRITE setMaxLength NOTIFY maxLengthChanged)
     Q_PROPERTY(float stiffness READ stiffness WRITE setStiffness NOTIFY stiffnessChanged)
     Q_PROPERTY(float damping READ damping WRITE setDamping NOTIFY dampingChanged)
 
@@ -50,6 +52,12 @@ public:
 
     float length() const;
     void setLength(float length);
+
+    float minLength() const;
+    void setMinLength(float minLength);
+
+    float maxLength() const;
+    void setMaxLength(float maxLength);
 
     float stiffness() const;
     void setStiffness(float stiffness);
@@ -66,6 +74,8 @@ signals:
     void localAnchorAChanged();
     void localAnchorBChanged();
     void lengthChanged();
+    void minLengthChanged();
+    void maxLengthChanged();
     void stiffnessChanged();
     void dampingChanged();
 
@@ -73,9 +83,14 @@ protected:
     b2Joint *createJoint() override;
 
 private:
+    float maxLengthMeters() const;
+    void updateLimits();
+
     QPointF m_localAnchorA;
     QPointF m_localAnchorB;
     float m_length;
+    float m_minLength;
+    float m_maxLength;
     float m_stiffness;
     float m_damping;
     bool m_defaultLocalAnchorA;
@@ -96,6 +111,16 @@ inline QPointF Box2DDistanceJoint::localAnchorB() const
 inline float Box2DDistanceJoint::length() const
 {
     return m_length;
+}
+
+inline float Box2DDistanceJoint::minLength() const
+{
+    return m_minLength;
+}
+
+inline float Box2DDistanceJoint::maxLength() const
+{
+    return m_maxLength;
 }
 
 inline float Box2DDistanceJoint::stiffness() const

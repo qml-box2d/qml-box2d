@@ -31,6 +31,8 @@
 Box2DDistanceJoint::Box2DDistanceJoint(QObject *parent)
     : Box2DJoint(DistanceJoint, parent)
     , m_length(1.0f)
+    , m_minLength(0.0f)
+    , m_maxLength(b2_maxFloat)
     , m_stiffness(0.0f)
     , m_damping(0.0f)
     , m_defaultLocalAnchorA(true)
@@ -63,7 +65,7 @@ void Box2DDistanceJoint::setLocalAnchorB(const QPointF &localAnchorB)
 
 void Box2DDistanceJoint::setLength(float length)
 {
-    if (m_length == length)
+    if (!m_defaultLength && m_length == length)
         return;
 
     m_length = length;
@@ -71,6 +73,51 @@ void Box2DDistanceJoint::setLength(float length)
     if (distanceJoint())
         distanceJoint()->SetLength(world()->toMeters(length));
     emit lengthChanged();
+}
+
+void Box2DDistanceJoint::setMinLength(float minLength)
+{
+    if (m_minLength == minLength)
+        return;
+
+    m_minLength = minLength;
+    updateLimits();
+    emit minLengthChanged();
+}
+
+void Box2DDistanceJoint::setMaxLength(float maxLength)
+{
+    if (m_maxLength == maxLength)
+        return;
+
+    m_maxLength = maxLength;
+    updateLimits();
+    emit maxLengthChanged();
+}
+
+float Box2DDistanceJoint::maxLengthMeters() const
+{
+    // Preserve Box2D's sentinel for an unconstrained upper limit.
+    return m_maxLength == b2_maxFloat ? b2_maxFloat : world()->toMeters(m_maxLength);
+}
+
+void Box2DDistanceJoint::updateLimits()
+{
+    if (auto joint = distanceJoint()) {
+        const float minimum = world()->toMeters(m_minLength);
+        const float maximum = b2Max(minimum, maxLengthMeters());
+
+        // Box2D clamps each limit against the other. Expand the range first.
+        if (minimum > joint->GetMaxLength()) {
+            joint->SetMaxLength(maximum);
+            joint->SetMinLength(minimum);
+        } else {
+            joint->SetMinLength(minimum);
+            joint->SetMaxLength(maximum);
+        }
+        joint->GetBodyA()->SetAwake(true);
+        joint->GetBodyB()->SetAwake(true);
+    }
 }
 
 void Box2DDistanceJoint::setStiffness(float stiffness)
@@ -121,6 +168,8 @@ b2Joint *Box2DDistanceJoint::createJoint()
         jointDef.length = world()->toMeters(m_length);
     }
 
+    jointDef.minLength = world()->toMeters(m_minLength);
+    jointDef.maxLength = maxLengthMeters();
     jointDef.stiffness = m_stiffness;
     jointDef.damping = m_damping;
 
