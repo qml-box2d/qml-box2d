@@ -57,7 +57,8 @@ jobs:
       run: |
         sudo apt update
         sudo apt install -y qtbase5-dev qtdeclarative5-dev qtdeclarative5-private-dev cmake \
-          qtdeclarative5-dev-tools qml-module-qtquick2 qml-module-qtquick-controls2 qml-module-qttest xvfb xauth
+          qtdeclarative5-dev-tools qml-module-qtquick2 qml-module-qtquick-window2 \
+          qml-module-qtquick-controls2 qml-module-qttest xvfb xauth
 
     - name: Setup CMake
       run: |
@@ -103,6 +104,11 @@ jobs:
 
     - name: Test
       run: xvfb-run -a /usr/lib/qt6/bin/qmltestrunner -import build/bin/plugins -input tests
+
+    - name: Test edge rendering at double scale
+      env:
+        QT_SCALE_FACTOR: '2'
+      run: xvfb-run -a /usr/lib/qt6/bin/qmltestrunner -import build/bin/plugins -input tests Box2D::test_edgeEndpoints
 
   build-macos-cmake-qt6:
     name: macOS

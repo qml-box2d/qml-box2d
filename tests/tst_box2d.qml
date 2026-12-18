@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import QtQuick.Window 2.12
 import QtTest 1.2
 import Box2D 2.0
 
@@ -84,12 +85,18 @@ Item {
             var scene = createTemporaryObject(edgeScene, root)
             verify(waitForRendering(scene))
             var image = grabImage(scene)
+            // Sample the center of each logical pixel in the captured image.
+            var scale = scene.Screen.devicePixelRatio
+            function green(x, y) {
+                return image.green(Math.floor((x + 0.5) * scale),
+                                   Math.floor((y + 0.5) * scale))
+            }
             for (var x of [20, 80]) {
                 // Both endpoints are four pixels wide, centered on the edge.
-                verify(image.green(x - 2, 38) > 200)
-                verify(image.green(x + 1, 41) > 200)
-                compare(image.green(x - 3, 38), 0)
-                compare(image.green(x + 2, 41), 0)
+                verify(green(x - 2, 38) > 200)
+                verify(green(x + 1, 41) > 200)
+                compare(green(x - 3, 38), 0)
+                compare(green(x + 2, 41), 0)
             }
         }
 
