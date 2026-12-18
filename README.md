@@ -28,8 +28,8 @@ Multiple CMake options exist:
 ### Updating to Box2D 2.4
 
 * Rename `Body.active` to `Body.enabled`.
-* Chains collide on one side. In QML coordinates, a chain running from left
-  to right supports bodies above it. Reverse the vertices to change sides,
+* Chains collide on one side. In QML coordinates, a chain running from right
+  to left supports bodies above it. Reverse the vertices to change sides,
   or use an `Edge` for two-sided collisions.
 * Replace `RopeJoint` with `DistanceJoint` and set `maxLength` in pixels.
   Set `minLength` and `maxLength` to the same value for a rigid connection.

@@ -101,14 +101,16 @@ Rectangle {
         width: 300
         height: 300
         fixtures: Chain {
+            id: ramp
+            // Trace the slope downhill so its collision surface faces the car.
             vertices: [
-                Qt.point(0,300),
-                Qt.point(210,180),
-                Qt.point(240,130),
-                Qt.point(240,50),
-                Qt.point(220,0),
+                Qt.point(300,300),
                 Qt.point(300,0),
-                Qt.point(300,300)
+                Qt.point(220,0),
+                Qt.point(240,50),
+                Qt.point(240,130),
+                Qt.point(210,180),
+                Qt.point(0,300)
             ]
         }
         Canvas {
@@ -116,14 +118,11 @@ Rectangle {
             anchors.fill: parent
             onPaint: {
                 var context = canvas1.getContext("2d");
+                var points = ramp.vertices;
                 context.beginPath();
-                context.moveTo(0,300);
-                context.lineTo(210,180);
-                context.lineTo(240,130);
-                context.lineTo(240,50);
-                context.lineTo(220,0);
-                context.lineTo(300,0);
-                context.lineTo(300,300);
+                context.moveTo(points[0].x, points[0].y);
+                for (var i = 1; i < points.length; ++i)
+                    context.lineTo(points[i].x, points[i].y);
                 context.fillStyle = "#AAA";
                 context.fill();
             }

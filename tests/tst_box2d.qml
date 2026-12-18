@@ -115,6 +115,34 @@ Item {
             fuzzyCompare(scene.wheel.damping, 2 * omega, 0.001)
         }
 
+        function test_wheelRamp() {
+            var component = Qt.createComponent("../examples/wheel/main.qml")
+            compare(component.status, Component.Ready, component.errorString())
+            var scene = createTemporaryObject(component, root)
+            // Start the car on the ground just left of the ramp.
+            var car
+            for (var i = 0; i < scene.children.length; ++i) {
+                var item = scene.children[i]
+                if (item.bodyType !== Body.Dynamic)
+                    continue
+                item.x -= 310
+                item.y += 400
+                if (item.speed !== undefined)
+                    car = item
+            }
+            verify(car !== undefined)
+            car.world.running = false
+            car.k = 1
+            car.speed = 540
+            for (i = 0; i < 120; ++i)
+                car.world.step()
+
+            var center = car.body.getWorldCenter()
+            verify(center.x > 540)
+            // The slope rises 120 pixels over a horizontal run of 210.
+            verify(center.y < 560 - (center.x - 460) * 120 / 210)
+        }
+
         function test_dragRod() {
             var component = Qt.createComponent("../examples/revoluteplotangle/Revolute.qml")
             var scene = createTemporaryObject(component, root)

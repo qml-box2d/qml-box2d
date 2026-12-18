@@ -65,7 +65,8 @@ Rectangle {
             arr.push(Qt.point(800,0));
             arr.push(Qt.point(800,height));
             arr.push(Qt.point(0,height));
-            return arr;
+            // The top of the chain must run right to left to support the balls.
+            return arr.reverse();
         }
         height: wallMeasure
         anchors.bottom: parent.bottom
@@ -84,8 +85,8 @@ Rectangle {
             onPaint: {
                 var context = groundCanvas.getContext("2d");
                 context.beginPath();
-                context.moveTo(0,0);
                 var points = groundShape.vertices;
+                context.moveTo(points[0].x, points[0].y);
                 for (var i = 1; i < points.length; i++) {
                     var point = points[i];
                     var x = point.x;
