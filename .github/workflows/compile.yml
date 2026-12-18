@@ -1,162 +1,89 @@
 name: Compile
 
-on:
-  [ push, pull_request ]
-
-env:
-  # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
-  BUILD_TYPE: Release
+on: [push, pull_request]
 
 jobs:
   build-with-qbs:
     name: Ubuntu (Qbs)
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-      with:
-        submodules: recursive
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
 
-    - name: Setup ccache
-      uses: hendrikmuhs/ccache-action@v1
-      with:
-        max-size: 100M
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.5.3'
 
-    - name: Install dependencies
-      run: |
-        sudo apt update
-        sudo apt install -y qtbase5-dev qtdeclarative5-dev qtdeclarative5-private-dev qbs
+      - uses: hendrikmuhs/ccache-action@v1
+        with:
+          max-size: 100M
 
-    - name: Setup Qbs
-      run: |
-        qbs --version
-        qbs setup-toolchains --detect
-        qbs config defaultProfile x86_64-linux-gnu-gcc-14
+      - name: Build with Qbs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qbs
+          qbs setup-toolchains /usr/bin/g++ gcc
+          qbs setup-qt "$QT_ROOT_DIR/bin/qmake" qt6
+          qbs config profiles.qt6.baseProfile gcc
+          qbs build profile:qt6 modules.cpp.compilerWrapper:ccache
 
-    - name: Build
-      run: |
-        qbs build modules.cpp.compilerWrapper:ccache
-
-  build-with-cmake-qt5:
-    name: Ubuntu (CMake Qt5)
-    runs-on: ubuntu-latest
-
+  build-with-cmake:
+    name: ${{ matrix.name }} (CMake Qt ${{ matrix.qt }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu
+            os: ubuntu-24.04
+            qt: '6.5.3'
+          - name: Ubuntu
+            os: ubuntu-24.04
+            qt: '6.12.1'
+          - name: macOS
+            os: macos-latest
+            qt: '6.12.1'
+          - name: Windows
+            os: windows-latest
+            qt: '6.5.3'
+            arch: win64_mingw
+            generator: MinGW Makefiles
+    runs-on: ${{ matrix.os }}
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-      with:
-        submodules: recursive
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
 
-    - name: Setup ccache
-      uses: hendrikmuhs/ccache-action@v1
-      with:
-        max-size: 100M
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ matrix.qt }}
+          arch: ${{ matrix.arch }}
 
-    - name: Install dependencies
-      run: |
-        sudo apt update
-        sudo apt install -y qtbase5-dev qtdeclarative5-dev qtdeclarative5-private-dev cmake \
-          qtdeclarative5-dev-tools qml-module-qtquick2 qml-module-qtquick-window2 \
-          qml-module-qtquick-controls2 qml-module-qttest xvfb xauth
+      - uses: hendrikmuhs/ccache-action@v1
+        if: runner.os == 'Linux'
+        with:
+          key: qt-${{ matrix.qt }}
+          max-size: 100M
 
-    - name: Setup CMake
-      run: |
-        cmake -B ${{github.workspace}}/build -DUSE_QT6=OFF -DCMAKE_BUILD_TYPE=Release
+      - name: Configure CMake
+        env:
+          CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
+          CMAKE_GENERATOR: ${{ matrix.generator || 'Ninja' }}
+          CMAKE_CXX_COMPILER_LAUNCHER: ${{ runner.os == 'Linux' && 'ccache' || '' }}
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
-    - name: Build
-      run: |
-        cmake --build ${{github.workspace}}/build --config Release
+      - name: Build
+        run: cmake --build build --parallel
 
-    - name: Test
-      run: xvfb-run -a /usr/lib/qt5/bin/qmltestrunner -import build/bin/plugins -input tests
+      - name: Test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libxcb-cursor0
+          xvfb-run -a "$QT_ROOT_DIR/bin/qmltestrunner" -import build/bin/plugins -input tests
 
-  build-with-cmake-qt6:
-    name: Ubuntu (CMake Qt6)
-    runs-on: ubuntu-22.04
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-      with:
-        submodules: recursive
-
-    - name: Setup ccache
-      uses: hendrikmuhs/ccache-action@v1
-      with:
-        max-size: 100M
-
-    - name: Install dependencies
-      run: |
-        sudo apt update
-        sudo apt install -y qt6-base-dev qt6-declarative-dev qt6-declarative-private-dev cmake libgl1-mesa-dev \
-          qt6-declarative-dev-tools qml6-module-qtquick qml6-module-qtquick-window \
-          qml6-module-qtquick-controls qml6-module-qtquick-templates \
-          qml6-module-qtqml qml6-module-qtqml-workerscript qml6-module-qttest xvfb xauth
-
-    - name: Setup CMake
-      run: |
-        cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=Release
-
-    - name: Build
-      run: |
-        cmake --build ${{github.workspace}}/build --config Release
-
-    - name: Test
-      run: xvfb-run -a /usr/lib/qt6/bin/qmltestrunner -import build/bin/plugins -input tests
-
-    - name: Test edge rendering at double scale
-      env:
-        QT_SCALE_FACTOR: '2'
-      run: xvfb-run -a /usr/lib/qt6/bin/qmltestrunner -import build/bin/plugins -input tests Box2D::test_edgeEndpoints
-
-  build-macos-cmake-qt6:
-    name: macOS
-    runs-on: macos-latest
-
-    steps:
-    - uses: actions/checkout@v6
-      with:
-        submodules: recursive
-
-    - name: Install Qt
-      uses: jurplel/install-qt-action@v4
-      with:
-        version: '6.11.2'
-        host: 'mac'
-        target: 'desktop'
-        dir: '${{github.workspace}}/qt/'
-        install-deps: 'true'
-
-    - name: Configure CMake
-      run: cmake -B build -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
-
-    - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
-      
-  build-windows-cmake-qt5:
-    name: Windows
-    runs-on: windows-latest
-
-    steps:
-    - uses: actions/checkout@v6
-      with:
-        submodules: recursive
-
-    - name: Install Qt
-      uses: jurplel/install-qt-action@v4
-      with:
-        version: '5.15.2'
-        host: 'windows'
-        target: 'desktop'
-        arch: 'win64_mingw81'
-        dir: '${{github.workspace}}/qt/'
-        install-deps: 'true'
-
-    - name: Configure CMake
-      env:
-        CMAKE_PREFIX_PATH: ${{env.Qt5_Dir}}
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -G "MinGW Makefiles"
-
-    - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+      - name: Test edge rendering at double scale
+        if: runner.os == 'Linux'
+        env:
+          QT_SCALE_FACTOR: '2'
+        run: xvfb-run -a "$QT_ROOT_DIR/bin/qmltestrunner" -import build/bin/plugins -input tests Box2D::test_edgeEndpoints

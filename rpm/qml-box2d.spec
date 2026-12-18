@@ -7,10 +7,10 @@ Group:      System/Libraries
 License:    zlib
 URL:        https://github.com/qml-box2d/qml-box2d
 Source0:    %{name}-%{version}.tar.bz2
-BuildRequires:  pkgconfig(Qt5Core)
-BuildRequires:  pkgconfig(Qt5Gui)
-BuildRequires:  pkgconfig(Qt5Qml)
-BuildRequires:  pkgconfig(Qt5Quick)
+BuildRequires:  cmake >= 3.16
+BuildRequires:  gcc-c++
+BuildRequires:  cmake(Qt6Quick) >= 6.5
+BuildRequires:  cmake(box2d) >= 2.4.1
 
 %description
 %{summary}.
@@ -19,16 +19,12 @@ BuildRequires:  pkgconfig(Qt5Quick)
 %setup -q -n %{name}-%{version}
 
 %build
-
-%qmake5
-
-make %{?_smp_mflags}
+%cmake -DBUILD_EXAMPLES=OFF -DUSE_SYSTEM_BOX2D=ON -DCMAKE_SKIP_INSTALL_RPATH=ON \
+    -DCMAKE_INSTALL_LIBDIR=%{_libdir}/qt6/qml
+%cmake_build
 
 %install
-rm -rf %{buildroot}
-%qmake5_install
+%cmake_install
 
 %files
-%defattr(-,root,root,-)
-%{_libdir}/qt5/qml/Box2D.2.0/libBox2D.so
-%{_libdir}/qt5/qml/Box2D.2.0/qmldir
+%{_libdir}/qt6/qml/Box2D/

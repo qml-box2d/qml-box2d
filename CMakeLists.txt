@@ -20,7 +20,7 @@
 #    misrepresented as being the original software.
 # 3. This notice may not be removed or altered from any source distribution.
 #
-cmake_minimum_required(VERSION 3.10 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.16)
 project(qmlbox2d)
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
@@ -28,37 +28,22 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(QMLBOX2D_PLUGIN_BASE_DIR ${CMAKE_BINARY_DIR}/bin/plugins)
 
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_INCLUDE_CURRENT_DIR ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(QML_BOX2D_LIBRARY_NAME "${PROJECT_NAME}")
 
 include(CheckIPOSupported)
 check_ipo_supported(RESULT ipoSupported)
 
-option(USE_QT6 "Use Qt6 by default, else use Qt5" ON)
 option(USE_SYSTEM_BOX2D "Use system box2d if compatible" OFF)
 option(USE_16KB_PAGESIZE "For android, option to compile with 16 KB pages size (mandatory since Nov 2025)" OFF)
 option(BUILD_EXAMPLES "Build the examples" ON)
 option(BUILD_SHARED_LIBS "Build qml-box2d as a shared lib" ON)
 
-set(QT_MAJOR_VERSION Qt6)
-
-if(USE_QT6)
-  find_package(Qt6 6.2 COMPONENTS Quick Core Qml)
-endif()
-
-if(Qt6_FOUND)
-  # Set Qt policy, introduced in Qt6.5
-  if(QT_KNOWN_POLICY_QTP0001)
-    qt6_policy(SET QTP0001 NEW)
-  endif()
-else()
-    find_package(Qt5 5.12 COMPONENTS Quick Core Qml REQUIRED)
-    set(QT_MAJOR_VERSION Qt5)
-endif()
-
-message(STATUS "Using ${QT_MAJOR_VERSION}")
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Quick Qml)
+qt_standard_project_setup(REQUIRES 6.5)
 
 if(BUILD_SHARED_LIBS)
   set(QML_PLUGIN_LINK_TYPE SHARED)
@@ -120,9 +105,6 @@ set(PLUGIN_DEST_DIR "${QMLBOX2D_PLUGIN_BASE_DIR}/Box2D")
 set_target_properties(
 ${QML_BOX2D_LIBRARY_NAME}
 PROPERTIES
-    CXX_STANDARD 11
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS NO
     ARCHIVE_OUTPUT_DIRECTORY "${PLUGIN_DEST_DIR}"
     LIBRARY_OUTPUT_DIRECTORY "${PLUGIN_DEST_DIR}"
     RUNTIME_OUTPUT_DIRECTORY "${PLUGIN_DEST_DIR}"
@@ -146,32 +128,18 @@ endif()
 
 target_link_libraries(${QML_BOX2D_LIBRARY_NAME}
 PRIVATE
-    ${QT_MAJOR_VERSION}::Core
-    ${QT_MAJOR_VERSION}::Quick
-    ${QT_MAJOR_VERSION}::Qml
+    Qt6::Core
+    Qt6::Quick
+    Qt6::Qml
 )
 
-if(NOT Qt6_FOUND)
-  add_custom_command(TARGET ${QML_BOX2D_LIBRARY_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy
-    ${CMAKE_CURRENT_SOURCE_DIR}/qmldir
-    $<TARGET_FILE_DIR:${QML_BOX2D_LIBRARY_NAME}>/qmldir
-  )
-endif()
-
-if(Qt6_FOUND)
-    set_target_properties(${QML_BOX2D_LIBRARY_NAME} PROPERTIES
-        QT_QML_MODULE_VERSION 2.0
-        QT_QML_MODULE_URI     Box2D
-    )
-    qt_add_qml_module(${QML_BOX2D_LIBRARY_NAME}
-      URI Box2D
-      VERSION 2.0
-      PLUGIN_TARGET ${QML_BOX2D_LIBRARY_NAME}
-      OUTPUT_DIRECTORY "${PLUGIN_DEST_DIR}"
-      NO_GENERATE_PLUGIN_SOURCE
-    )
-endif()
+qt_add_qml_module(${QML_BOX2D_LIBRARY_NAME}
+    URI Box2D
+    VERSION 2.0
+    PLUGIN_TARGET ${QML_BOX2D_LIBRARY_NAME}
+    OUTPUT_DIRECTORY "${PLUGIN_DEST_DIR}"
+    NO_GENERATE_PLUGIN_SOURCE
+)
 
 if(USE_SYSTEM_BOX2D)
   find_package(box2d 2.4.1 CONFIG REQUIRED)
@@ -185,6 +153,7 @@ else()
   function(add_bundled_box2d)
     set(BUILD_SHARED_LIBS OFF)
     set(CMAKE_AUTOMOC OFF)
+    set(CMAKE_AUTOUIC OFF)
     option(BOX2D_BUILD_UNIT_TESTS "Build the Box2D unit tests" OFF)
     option(BOX2D_BUILD_TESTBED "Build the Box2D testbed" OFF)
     add_subdirectory(external/box2d EXCLUDE_FROM_ALL)
@@ -198,8 +167,6 @@ endif()
 if(BUILD_EXAMPLES)
     add_subdirectory(examples)
 endif()
-
-include(GNUInstallDirs)
 
 if(NOT USE_SYSTEM_BOX2D)
   install(

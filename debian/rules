@@ -1,9 +1,10 @@
 #!/usr/bin/make -f
 
-DEB_QMAKE_CONFIG_VAL=BOX2D_SYSTEM
-
-export QT_SELECT=qt5
+include /usr/share/dpkg/architecture.mk
 
 %:
-	dh $@
+	dh $@ --buildsystem=cmake
 
+override_dh_auto_configure:
+	dh_auto_configure -- -DBUILD_EXAMPLES=OFF -DUSE_SYSTEM_BOX2D=ON \
+		-DCMAKE_SKIP_INSTALL_RPATH=ON -DCMAKE_INSTALL_LIBDIR=lib/$(DEB_HOST_MULTIARCH)/qt6/qml

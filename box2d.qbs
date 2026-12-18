@@ -22,7 +22,7 @@ Project {
         files: ["*.h", "*.cpp"]
         Depends { name: "cpp" }
         Depends { name: "box2d" }
-        Depends { name: "Qt"; submodules: ["core", "qml", "quick"]; }
+        Depends { name: "Qt"; versionAtLeast: "6.5"; submodules: ["core", "qml", "quick"]; }
         cpp.includePaths: ["external/box2d/include", "."]
 
         Group { qbs.install: true; fileTagsFilter: product.type;}

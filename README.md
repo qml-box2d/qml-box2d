@@ -4,26 +4,26 @@ The goal of the qml-box2d plugin is to expose the functionality of Box2D (C++)
 as a QML plugin in order to make it easier to write physics based software in
 QML.
 
-This plugin is meant to be installed to your Qt/imports directory, or shipped
-in a directory of which the parent is added as import path.
+Install the `Box2D` directory under a QML import path, or add its parent
+directory to your application's import paths.
 
 # Build Status
 ![Build Status](https://github.com/qml-box2d/qml-box2d/actions/workflows/compile.yml/badge.svg)
 
 ### Installing
 
+The CMake build requires Qt 6.5 or later, CMake 3.16 or later and a C++17 compiler.
+CI tests the plugin on Qt 6.5 and 6.12. The QML import remains `Box2D 2.0`.
+
     git submodule update --init external/box2d
-    mkdir build
-    cd build
-    cmake ..
-    cmake --build . (or "make")
-    cmake --build . --target install (or "make install")
+    qt-cmake -B build
+    cmake --build build
+    cmake --install build
 
 If you distribute the plugin with bundled Box2D, include
 `external/box2d/LICENSE` with it.
 
 Multiple CMake options exist:
-* USE_QT6 (ON by default) to use Qt6 if it is installed. If set to OFF or Qt6 is not installed, it will look for Qt5 (5.12 minimal).
 * USE_SYSTEM_BOX2D (OFF by default) to use an installed Box2D 2.x library (2.4.1 or later). You can skip the submodule step in this case.
 * BUILD_EXAMPLES (ON by default) to build the examples along with the plugin. It will generate a binary `box2qml-examples` in the `bin` folder that you can run.
 * BUILD_SHARED_LIBS (ON by default) to build either a STATIC or SHARED library.
@@ -54,15 +54,16 @@ from the repository root.
 ### Installing on Debian
 
     debuild -uc -us -b
-    sudo dpkg -i ../qml-box2d_*.deb
+    sudo dpkg -i ../qml6-module-box2d_*.deb
 
 ### Running the Examples
 
-You can run the examples launcher from a Terminal/Cmd prompt with:
+Run the built example launcher from the repository root.
 
-    qmlscene examples/ui.qml
+    ./build/bin/box2qml-examples
 
-(You need to be in the root folder of qml-box2d.)
+The accelerometer, cannon and revolute plot examples also need the Qt Sensors,
+Qt Multimedia and Qt Charts QML modules, respectively.
 
 ### Deployment
 
@@ -71,18 +72,9 @@ The qml-box2d plugin can be linked statically to run on both iOS and Android.
 
 ### Using Qt Creator
 
-For running you can use a "Custom Executable" configuration set to run
-"qmlscene" with the right parameters.
-
-When you have write permissions to Qt's import path, it can be convenient to
-add a deployment step to your run settings:
-
- * Go to Projects -> box2d -> Run Settings
- * Choose Add Deploy Step -> Make
- * Enter "install" under "Make arguments"
-
-This will make sure that before running, the version of the plugin is updated
-in Qt's import path.
+Select the `box2qml-examples` run target in a Qt 6.5 or newer kit.
+The launcher registers the plugin directly, so you can run it without
+installing the plugin first.
 
 ### Example Screenshots
 

@@ -20,14 +20,9 @@
 #    misrepresented as being the original software.
 # 3. This notice may not be removed or altered from any source distribution.
 #
-set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTORCC ON)
 
-if(Qt6_FOUND)
-  find_package(Qt6 6.2 COMPONENTS Widgets REQUIRED)
-else()
-  find_package(Qt5 5.12 COMPONENTS Widgets REQUIRED)
-endif()
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 add_executable(box2qml-examples
     main.cpp
@@ -125,20 +120,14 @@ add_executable(box2qml-examples
     wheel/main.qml
 )
 
-set_target_properties(box2qml-examples PROPERTIES
-    CXX_STANDARD 11
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS NO
-    )
-
 target_include_directories(box2qml-examples PUBLIC ..)
 
 target_link_libraries(box2qml-examples
 PRIVATE
-    ${QT_MAJOR_VERSION}::Core
-    ${QT_MAJOR_VERSION}::Quick
-    ${QT_MAJOR_VERSION}::Widgets
-    ${QT_MAJOR_VERSION}::Qml
+    Qt6::Core
+    Qt6::Quick
+    Qt6::Widgets
+    Qt6::Qml
 PUBLIC
     qmlbox2d
 )
