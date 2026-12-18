@@ -31,8 +31,11 @@ Multiple CMake options exist:
 * Chains collide on one side. In QML coordinates, a chain running from right
   to left supports bodies above it. Reverse the vertices to change sides,
   or use an `Edge` for two-sided collisions.
-* Replace `RopeJoint` with `DistanceJoint` and set `maxLength` in pixels.
-  Set `minLength` and `maxLength` to the same value for a rigid connection.
+* **`DistanceJoint.length` alone no longer holds bodies a fixed distance apart.**
+  It sets the spring's rest length and has no effect at zero stiffness.
+  For a rigid connection, set both `minLength` and `maxLength` to the
+  desired distance in pixels.
+* Replace `RopeJoint` with `DistanceJoint` and set only `maxLength` in pixels.
 * Spring joints now take `stiffness` and `damping`. To convert a frequency
   and damping ratio using the connected bodies, use
   `onCreated: setLinearStiffness(5, 0.8)` on a mouse, distance or wheel

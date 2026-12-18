@@ -107,6 +107,35 @@ Item {
             fuzzyCompare(scene.box.y, 60, 0.1)
         }
 
+        function test_releaseRigidJoint() {
+            var scene = createTemporaryObject(distanceScene, root)
+            scene.joint.minLength = 40
+            for (var i = 0; i < 120; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.box.y, 40, 0.1)
+
+            scene.joint.maxLength = 80
+            for (i = 0; i < 120; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.box.y, 80, 0.1)
+        }
+
+        function test_disableDistanceSpring() {
+            var scene = createTemporaryObject(distanceScene, root)
+            scene.joint.maxLength = 80
+            scene.joint.length = 40
+            scene.joint.stiffness = 500
+            scene.joint.damping = 10
+            for (var i = 0; i < 120; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.box.y, 40, 0.1)
+
+            scene.joint.stiffness = 0
+            for (i = 0; i < 120; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.box.y, 80, 0.1)
+        }
+
         function test_wheel() {
             var scene = createTemporaryObject(wheelScene, root)
             fuzzyCompare(scene.wheel.getJointSpeed(), -Math.PI / 2, 0.001)

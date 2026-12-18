@@ -101,6 +101,15 @@ float Box2DDistanceJoint::maxLengthMeters() const
     return m_maxLength == b2_maxFloat ? b2_maxFloat : world()->toMeters(m_maxLength);
 }
 
+static void resetImpulseAndWake(b2DistanceJoint *joint)
+{
+    // Box2D 2.4 keeps applying the old rod or spring impulse after the
+    // constraint is released. SetLength clears it without changing the limits.
+    joint->SetLength(joint->GetLength());
+    joint->GetBodyA()->SetAwake(true);
+    joint->GetBodyB()->SetAwake(true);
+}
+
 void Box2DDistanceJoint::updateLimits()
 {
     if (auto joint = distanceJoint()) {
@@ -115,8 +124,7 @@ void Box2DDistanceJoint::updateLimits()
             joint->SetMinLength(minimum);
             joint->SetMaxLength(maximum);
         }
-        joint->GetBodyA()->SetAwake(true);
-        joint->GetBodyB()->SetAwake(true);
+        resetImpulseAndWake(joint);
     }
 }
 
@@ -126,8 +134,10 @@ void Box2DDistanceJoint::setStiffness(float stiffness)
         return;
 
     m_stiffness = stiffness;
-    if (distanceJoint())
-        distanceJoint()->SetStiffness(stiffness);
+    if (auto joint = distanceJoint()) {
+        joint->SetStiffness(stiffness);
+        resetImpulseAndWake(joint);
+    }
     emit stiffnessChanged();
 }
 
