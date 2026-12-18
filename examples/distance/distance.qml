@@ -58,8 +58,7 @@ Item {
     Component {
         id: extraJoint
         DistanceJoint {
-            stiffness: 15790
-            damping: 250
+            onCreated: setLinearStiffness(20, 0.5)
             collideConnected: false
         }
     }
@@ -107,8 +106,7 @@ Item {
 
     DistanceJoint {
         id: joint
-        stiffness: 8882
-        damping: 94
+        onCreated: setLinearStiffness(15, 0.5)
         collideConnected: true
         bodyA: ball.body
         bodyB: square.body

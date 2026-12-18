@@ -72,6 +72,7 @@ public:
 
     b2WheelJoint *wheelJoint() const;
 
+    Q_INVOKABLE void setLinearStiffness(float frequencyHz, float dampingRatio);
     Q_INVOKABLE QPointF getReactionForce(float inv_dt) const;
     Q_INVOKABLE float getReactionTorque(float inv_dt) const;
     Q_INVOKABLE float getJointTranslation() const;

@@ -53,6 +53,7 @@ public:
     QPointF target() const;
     void setTarget(const QPointF &target);
 
+    Q_INVOKABLE void setLinearStiffness(float frequencyHz, float dampingRatio);
     Q_INVOKABLE QPointF getReactionForce(float inv_dt) const;
     Q_INVOKABLE float getReactionTorque(float inv_dt) const;
 

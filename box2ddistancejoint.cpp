@@ -142,6 +142,11 @@ void Box2DDistanceJoint::setDamping(float damping)
     emit dampingChanged();
 }
 
+void Box2DDistanceJoint::setLinearStiffness(float frequencyHz, float dampingRatio)
+{
+    applyStiffness(this, b2LinearStiffness, frequencyHz, dampingRatio);
+}
+
 b2Joint *Box2DDistanceJoint::createJoint()
 {
     b2DistanceJointDef jointDef;

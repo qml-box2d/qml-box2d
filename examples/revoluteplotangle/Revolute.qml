@@ -37,7 +37,7 @@ Item {
     MouseJoint {
         id: mouseJoint
         bodyA: anchor
-        damping: 10
+        onCreated: setLinearStiffness(5, 0.8)
         maxForce: 100
     }
 
@@ -102,7 +102,7 @@ Item {
         MouseArea {
             anchors.fill: parent
             propagateComposedEvents: true
-            onPressed: {
+            onPressed: mouse => {
                 mouse.accepted = false;
                 pressedBody = rod.body
             }

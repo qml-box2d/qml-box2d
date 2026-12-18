@@ -67,6 +67,7 @@ public:
 
     b2DistanceJoint *distanceJoint() const;
 
+    Q_INVOKABLE void setLinearStiffness(float frequencyHz, float dampingRatio);
     Q_INVOKABLE QPointF getReactionForce(float inv_dt) const;
     Q_INVOKABLE float getReactionTorque(float inv_dt) const;
 

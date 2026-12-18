@@ -8,7 +8,7 @@ Rectangle {
     width: 800
     height: 600
 
-    property int hz: 0
+    property bool crazy: false
     readonly property int wallMeasure: 40 
     readonly property int ballDiameter: 20
     readonly property int middlePosX: screen.width / 2
@@ -71,9 +71,9 @@ Rectangle {
     Component {
         id: linkJoint
         WeldJoint {
-            property real omega: hz
-            damping: omega / 2
-            stiffness: omega * omega
+            readonly property real frequency: screen.crazy ? 15 : 0
+            onCreated: setAngularStiffness(frequency, 0.5)
+            onFrequencyChanged: setAngularStiffness(frequency, 0.5)
         }
     }
 
@@ -225,22 +225,12 @@ Rectangle {
             text: "Go crazy"
             anchors.centerIn: parent
         }
-        color: "#DEDEDE"
+        color: screen.crazy ? "#999" : "#DEDEDE"
         border.color: "#999"
         radius: 5
         MouseArea {
             anchors.fill: parent
-            onClicked: {
-                if (hz == 0) {
-                    hz = 30;
-                    ballsTimer.interval = 300
-                    crazyButton.color = "#999";
-                } else {
-                    hz = 0;
-                    ballsTimer.interval = 1000
-                    crazyButton.color = "#DEDEDE";
-                }
-            }
+            onClicked: screen.crazy = !screen.crazy
         }
     }
 
@@ -257,8 +247,7 @@ Rectangle {
     }
 
     Timer {
-        id: ballsTimer
-        interval: 1000
+        interval: screen.crazy ? 300 : 1000
         running: true
         repeat: true
         

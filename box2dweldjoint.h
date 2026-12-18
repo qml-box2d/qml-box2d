@@ -59,6 +59,8 @@ public:
 
     b2WeldJoint *weldJoint() const;
 
+    Q_INVOKABLE void setAngularStiffness(float frequencyHz, float dampingRatio);
+
 signals:
     void referenceAngleChanged();
     void stiffnessChanged();

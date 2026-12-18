@@ -94,6 +94,11 @@ void Box2DWeldJoint::setDamping(float damping)
     emit dampingChanged();
 }
 
+void Box2DWeldJoint::setAngularStiffness(float frequencyHz, float dampingRatio)
+{
+    applyStiffness(this, b2AngularStiffness, frequencyHz, dampingRatio);
+}
+
 b2Joint *Box2DWeldJoint::createJoint()
 {
     b2WeldJointDef jointDef;

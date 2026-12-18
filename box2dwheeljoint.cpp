@@ -130,6 +130,11 @@ void Box2DWheelJoint::setDamping(float damping)
     emit dampingChanged();
 }
 
+void Box2DWheelJoint::setLinearStiffness(float frequencyHz, float dampingRatio)
+{
+    applyStiffness(this, b2LinearStiffness, frequencyHz, dampingRatio);
+}
+
 b2Joint *Box2DWheelJoint::createJoint()
 {
     b2WheelJointDef jointDef;
@@ -172,9 +177,8 @@ float Box2DWheelJoint::getJointTranslation() const
 
 float Box2DWheelJoint::getJointSpeed() const
 {
-    /*if (wheelJoint())
-        return wheelJoint()->GetJointSpeed();
-    */
+    if (wheelJoint())
+        return wheelJoint()->GetJointAngularSpeed();
     return 0;
 }
 

@@ -80,6 +80,11 @@ void Box2DMouseJoint::setTarget(const QPointF &target)
     emit targetChanged();
 }
 
+void Box2DMouseJoint::setLinearStiffness(float frequencyHz, float dampingRatio)
+{
+    applyStiffness(this, b2LinearStiffness, frequencyHz, dampingRatio);
+}
+
 b2Joint *Box2DMouseJoint::createJoint()
 {
     b2MouseJointDef jointDef;

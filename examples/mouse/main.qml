@@ -15,8 +15,7 @@ Rectangle {
     MouseJoint {
         id: mouseJoint
         bodyA: anchor
-        damping: 1000
-        stiffness: 1000
+        onCreated: setLinearStiffness(5, 0.8)
         maxForce: 100
     }
 

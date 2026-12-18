@@ -206,7 +206,7 @@ Rectangle {
         enableMotor: true
         motorSpeed: body.k * body.speed
         maxMotorTorque: torqueSlider.value
-        stiffness: 3950
+        onCreated: setLinearStiffness(10, 0.7)
     }
 
     WheelJoint {
@@ -218,7 +218,7 @@ Rectangle {
         enableMotor: true
         motorSpeed: body.k * body.speed
         maxMotorTorque: torqueSlider.value
-        stiffness: 3950
+        onCreated: setLinearStiffness(10, 0.7)
     }
 
     Rectangle {
