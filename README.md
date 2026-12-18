@@ -25,6 +25,26 @@ Multiple CMake options exist:
 * BUILD_EXAMPLES (ON by default) to build the examples along with the plugin. It will generate a binary `box2qml-examples` in the `bin` folder that you can run.
 * BUILD_SHARED_LIBS (ON by default) to build either a STATIC or SHARED library.
 
+### Updating to Box2D 2.4
+
+* Rename `Body.active` to `Body.enabled`.
+* Chains collide on one side. In QML coordinates, a chain running from left
+  to right supports bodies above it. Reverse the vertices to change sides,
+  or use an `Edge` for two-sided collisions.
+* Replace `RopeJoint` with `DistanceJoint` and set `maxLength` in pixels.
+  Set `minLength` and `maxLength` to the same value for a rigid connection.
+* Spring joints now take `stiffness` and `damping`. To convert a frequency
+  and damping ratio using the connected bodies, use
+  `onCreated: setLinearStiffness(5, 0.8)` on a mouse, distance or wheel
+  joint. For a weld joint, use `setAngularStiffness` instead.
+
+### Running the tests
+
+After building the shared plugin, run the matching Qt version's test runner
+from the repository root.
+
+    qmltestrunner -import build/bin/plugins -input tests
+
 ### Installing on Debian
 
     debuild -uc -us -b

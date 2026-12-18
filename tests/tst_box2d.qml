@@ -1,0 +1,169 @@
+import QtQuick 2.12
+import QtTest 1.2
+import Box2D 2.0
+
+Item {
+    id: root
+    width: 800
+    height: 300
+
+    Component {
+        id: edgeScene
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            World { id: physicsWorld; running: false; pixelsPerMeter: 50 }
+            Body {
+                world: physicsWorld
+                Edge { vertices: [Qt.point(20, 40), Qt.point(80, 40)] }
+            }
+            DebugDraw {
+                anchors.fill: parent
+                world: physicsWorld
+                flags: DebugDraw.Shape
+            }
+        }
+    }
+
+    Component {
+        id: distanceScene
+        Item {
+            property alias world: physicsWorld
+            property alias joint: joint
+            property alias box: box
+            World { id: physicsWorld; running: false; pixelsPerMeter: 50 }
+            Body { id: anchor; world: physicsWorld }
+            Item {
+                id: box
+                y: 10
+                Body {
+                    id: bob
+                    world: physicsWorld
+                    bodyType: Body.Dynamic
+                    fixedRotation: true
+                    Box { width: 10; height: 10; density: 1 }
+                }
+            }
+            DistanceJoint {
+                id: joint
+                bodyA: anchor
+                bodyB: bob
+                localAnchorB: Qt.point(0, 0)
+                maxLength: 40
+            }
+        }
+    }
+
+    Component {
+        id: wheelScene
+        Item {
+            property alias wheel: wheel
+            World { id: physicsWorld; running: false; pixelsPerMeter: 50 }
+            Body { id: anchor; world: physicsWorld }
+            Body {
+                id: rotor
+                world: physicsWorld
+                bodyType: Body.Dynamic
+                angularVelocity: 90
+                Box { width: 50; height: 50; density: 2 }
+            }
+            WheelJoint {
+                id: wheel
+                bodyA: anchor
+                bodyB: rotor
+                onCreated: setLinearStiffness(1, 0.5)
+            }
+        }
+    }
+
+    TestCase {
+        name: "Box2D"
+        when: windowShown
+
+        function test_edgeEndpoints() {
+            var scene = createTemporaryObject(edgeScene, root)
+            verify(waitForRendering(scene))
+            var image = grabImage(scene)
+            for (var x of [20, 80]) {
+                // Both endpoints are four pixels wide, centered on the edge.
+                verify(image.green(x - 2, 38) > 200)
+                verify(image.green(x + 1, 41) > 200)
+                compare(image.green(x - 3, 38), 0)
+                compare(image.green(x + 2, 41), 0)
+            }
+        }
+
+        function test_distanceLimits() {
+            var scene = createTemporaryObject(distanceScene, root)
+            for (var i = 0; i < 120; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.box.y, 40, 0.1)
+            scene.joint.maxLength = 25
+            scene.world.step()
+            fuzzyCompare(scene.box.y, 25, 0.1)
+            scene.joint.minLength = 60
+            scene.joint.maxLength = 60
+            scene.world.step()
+            fuzzyCompare(scene.box.y, 60, 0.1)
+        }
+
+        function test_wheel() {
+            var scene = createTemporaryObject(wheelScene, root)
+            fuzzyCompare(scene.wheel.getJointSpeed(), -Math.PI / 2, 0.001)
+            var omega = 2 * Math.PI
+            fuzzyCompare(scene.wheel.stiffness, 2 * omega * omega, 0.001)
+            fuzzyCompare(scene.wheel.damping, 2 * omega, 0.001)
+        }
+
+        function test_dragRod() {
+            var component = Qt.createComponent("../examples/revoluteplotangle/Revolute.qml")
+            var scene = createTemporaryObject(component, root)
+            mousePress(scene, 490, 150)
+            verify(scene.pressedBody !== null)
+            var world = scene.pressedBody.world
+            world.running = false
+            var start = scene.getJointAngle()
+            mouseMove(scene, 400, 240)
+            for (var i = 0; i < 40; ++i)
+                world.step()
+            mouseRelease(scene, 400, 240)
+            verify(Math.abs(scene.getJointAngle() - start) > 30)
+        }
+
+        function test_tubeWall() {
+            var component = Qt.createComponent("../examples/contacts/main.qml")
+            var scene = createTemporaryObject(component, root)
+            var box = scene.createBox(710, 300)
+            box.world.running = false
+            box.linearVelocity = Qt.point(-5, 0)
+            for (var i = 0; i < 30; ++i)
+                box.world.step()
+            // The box should hit the inner wall as it travels up the tube.
+            verify(box.x >= 680)
+            verify(box.x < 710)
+            verify(box.y < 300)
+        }
+
+        function test_weld() {
+            var component = Qt.createComponent("../examples/weld/main.qml")
+            var scene = createTemporaryObject(component, root)
+            var links = []
+            for (var j = 0; j < scene.children.length; ++j) {
+                var item = scene.children[j]
+                if (item.bodyType === Body.Dynamic)
+                    links.push(item)
+            }
+            verify(links.length > 0)
+            var world = links[0].world
+            world.running = false
+            for (var i = 0; i < 240; ++i)
+                world.step()
+            scene.crazy = true
+            for (i = 0; i < 600; ++i)
+                world.step()
+            // Without impacts the branches should settle instead of spinning up.
+            for (var link of links)
+                verify(Math.abs(link.angularVelocity) < 360)
+        }
+    }
+}
