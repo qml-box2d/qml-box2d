@@ -4,6 +4,7 @@ import QtQuick.Controls
 import "../shared"
 
 Rectangle {
+    id: scene
     width: 800
     height: 600
 
@@ -78,11 +79,11 @@ Rectangle {
                 bottom: parent.bottom
             }
             fixtures: Polygon {
+                // The ground's anchors haven't resolved when the fixture is created.
                 vertices: [
                     Qt.point(0,0),
-                    Qt.point(ground.width,ground.height),
+                    Qt.point(scene.width,ground.height),
                     Qt.point(0,ground.height)
-
                 ]
                 friction: 0.2
                 density: 0.5
