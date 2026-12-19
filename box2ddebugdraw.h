@@ -90,7 +90,7 @@ signals:
     void replayChanged();
 
 private:
-    void onWorldStepped();
+    void updateIfVisible();
 
     QPointer<Box2DReplay> mReplay;
     QPointer<Box2DWorld> mWorld;

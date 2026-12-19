@@ -379,6 +379,8 @@ Box2DDebugDraw::Box2DDebugDraw(QQuickItem *parent) :
     mFlags(Shape | Joint | AABB | Pair | CenterOfMass)
 {
     setFlag(QQuickItem::ItemHasContents, true);
+    connect(this, &QQuickItem::visibleChanged, this, &Box2DDebugDraw::updateIfVisible);
+    connect(this, &QQuickItem::opacityChanged, this, &Box2DDebugDraw::updateIfVisible);
     setWorld(Box2DWorld::defaultWorld());
 }
 
@@ -411,12 +413,12 @@ void Box2DDebugDraw::setWorld(Box2DWorld *world)
         return;
 
     if (mWorld)
-        disconnect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::onWorldStepped);
+        disconnect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::updateIfVisible);
 
     mWorld = world;
 
     if (mWorld)
-        connect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::onWorldStepped);
+        connect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::updateIfVisible);
 
     update();
     emit worldChanged();
@@ -435,7 +437,7 @@ void Box2DDebugDraw::setReplay(Box2DReplay *replay)
         disconnect(mReplay, nullptr, this, nullptr);
     mReplay = replay;
     if (replay) {
-        connect(replay, &Box2DReplay::frameChanged, this, &Box2DDebugDraw::onWorldStepped);
+        connect(replay, &Box2DReplay::frameChanged, this, &Box2DDebugDraw::updateIfVisible);
         connect(replay, &QObject::destroyed, this, [this] {
             update();
             emit replayChanged();
@@ -467,7 +469,7 @@ QSGNode *Box2DDebugDraw::updatePaintNode(QSGNode *oldNode, QQuickItem::UpdatePai
     return root;
 }
 
-void Box2DDebugDraw::onWorldStepped()
+void Box2DDebugDraw::updateIfVisible()
 {
     if (isVisible() && opacity() > 0)
         update();

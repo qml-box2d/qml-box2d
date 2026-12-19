@@ -842,6 +842,33 @@ Item {
             verify(image.green(Math.floor(20.5 * scale), Math.floor(40.5 * scale)) > 200)
         }
 
+        function test_showDebugDraw_data() {
+            return [{tag: "visible", fade: false}, {tag: "opacity", fade: true}]
+        }
+
+        function test_showDebugDraw(data) {
+            const scene = createTemporaryObject(edgeScene, root)
+            const draw = scene.draw
+            verify(waitForRendering(scene))
+            if (data.fade)
+                draw.opacity = 0
+            else
+                draw.visible = false
+            verify(waitForRendering(scene))
+
+            scene.edge.vertices = [Qt.point(20, 90), Qt.point(80, 90)]
+            draw.world.step()
+            draw.visible = true
+            draw.opacity = 1
+            // Leave the world paused so a later step cannot mask a stale frame.
+            verify(waitForRendering(scene))
+            const image = grabImage(scene)
+            const scale = scene.Screen.devicePixelRatio
+            const x = Math.floor(20.5 * scale)
+            compare(image.green(x, Math.floor(40.5 * scale)), 0)
+            verify(image.green(x, Math.floor(90.5 * scale)) > 200)
+        }
+
         function test_edgeEndpoints() {
             const scene = createTemporaryObject(edgeScene, root)
             verify(waitForRendering(scene))
