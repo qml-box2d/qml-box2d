@@ -32,6 +32,8 @@
 #include <QQuickItem>
 
 class Box2DWorld;
+class Box2DReplay;
+Q_MOC_INCLUDE("box2dreplay.h")
 
 class Box2DDebugDraw : public QQuickItem
 {
@@ -40,6 +42,7 @@ class Box2DDebugDraw : public QQuickItem
 
     Q_PROPERTY(qreal axisScale READ axisScale WRITE setAxisScale NOTIFY axisScaleChanged)
     Q_PROPERTY(DebugFlags flags READ flags WRITE setFlags NOTIFY flagsChanged)
+    Q_PROPERTY(Box2DReplay *replay READ replay WRITE setReplay NOTIFY replayChanged)
     Q_PROPERTY(Box2DWorld *world READ world WRITE setWorld NOTIFY worldChanged)
 
 public:
@@ -56,7 +59,8 @@ public:
         ContactForces = 512,
         FrictionForces = 1024,
         Islands = 2048,
-        Everything = 4095
+        Queries = 4096,
+        Everything = 8191
     };
     Q_ENUM(DebugFlag)
     Q_DECLARE_FLAGS(DebugFlags, DebugFlag)
@@ -70,6 +74,9 @@ public:
     DebugFlags flags() const;
     void setFlags(DebugFlags flags);
 
+    Box2DReplay *replay() const;
+    void setReplay(Box2DReplay *replay);
+
     Box2DWorld *world() const;
     void setWorld(Box2DWorld *world);
 
@@ -80,10 +87,12 @@ signals:
     void axisScaleChanged();
     void flagsChanged();
     void worldChanged();
+    void replayChanged();
 
 private:
     void onWorldStepped();
 
+    QPointer<Box2DReplay> mReplay;
     QPointer<Box2DWorld> mWorld;
     qreal mAxisScale;
     DebugFlags mFlags;

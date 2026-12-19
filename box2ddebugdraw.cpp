@@ -30,6 +30,7 @@
 #include "box2ddebugdraw.h"
 
 #include "box2dworld.h"
+#include "box2dreplay.h"
 
 #include <box2d/box2d.h>
 
@@ -45,9 +46,9 @@
 class DebugDraw
 {
 public:
-    DebugDraw(QSGNode *root, Box2DWorld &world);
+    DebugDraw(QSGNode *root, float pixelsPerMeter);
 
-    void draw(Box2DDebugDraw::DebugFlags flags);
+    void draw(Box2DDebugDraw::DebugFlags flags, b2WorldId world, b2Replay *replay);
 
     void DrawPolygon(b2WorldTransform xf, const b2Vec2 *vertices, int vertexCount,
                      b2HexColor color);
@@ -68,19 +69,27 @@ public:
 
 private:
     QSGNode *mRoot;
-    Box2DWorld &mWorld;
+    float mPixelsPerMeter;
+    float toPixels(float length) const { return length * mPixelsPerMeter; }
+
+    template<typename Point>
+    QPointF toPixels(Point p) const
+    {
+        return {p.x * mPixelsPerMeter, -p.y * mPixelsPerMeter};
+    }
+
     qreal mAxisScale;
 
     QSGNode *createNode(QSGGeometry *geometry, const QColor &color, QSGNode *parent = nullptr);
 };
 
-DebugDraw::DebugDraw(QSGNode *root, Box2DWorld &world) :
+DebugDraw::DebugDraw(QSGNode *root, float pixelsPerMeter) :
     mRoot(root),
-    mWorld(world)
+    mPixelsPerMeter(pixelsPerMeter)
 {
 }
 
-void DebugDraw::draw(Box2DDebugDraw::DebugFlags flags)
+void DebugDraw::draw(Box2DDebugDraw::DebugFlags flags, b2WorldId world, b2Replay *replay)
 {
     auto draw = b2DefaultDebugDraw();
     draw.context = this;
@@ -141,7 +150,9 @@ void DebugDraw::draw(Box2DDebugDraw::DebugFlags flags)
         const b2Vec2 corners[] = {a, {a.x, b.y}, b, {b.x, a.y}};
         static_cast<DebugDraw *>(ctx)->DrawPolygon(b2WorldTransform_identity, corners, 4, color);
     };
-    b2World_Draw(mWorld.world(), &draw);
+    b2World_Draw(world, &draw);
+    if (replay && flags.testFlag(Box2DDebugDraw::Queries))
+        b2Replay_DrawFrameQueries(replay, &draw, -1);
 }
 
 static QColor toQColor(b2HexColor color)
@@ -181,7 +192,7 @@ void DebugDraw::DrawPolygon(b2WorldTransform xf, const b2Vec2 *vertices,
 
     QSGGeometry::Point2D *points = geometry->vertexDataAsPoint2D();
     for (int i = 0; i < vertexCount; ++i) {
-        QPointF point = mWorld.toPixels(b2TransformWorldPoint(xf, vertices[i]));
+        QPointF point = toPixels(b2TransformWorldPoint(xf, vertices[i]));
         points[i].set(point.x(), point.y());
     }
     points[vertexCount] = points[0];
@@ -201,12 +212,12 @@ void DebugDraw::DrawSolidPolygon(b2WorldTransform xf, const b2Vec2 *vertices,
     geometry->setDrawingMode(QSGGeometry::DrawTriangles);
     geometry->setLineWidth(LINE_WIDTH);
 
-    const QPointF origin = mWorld.toPixels(b2TransformWorldPoint(xf, vertices[0]));
+    const QPointF origin = toPixels(b2TransformWorldPoint(xf, vertices[0]));
 
     QSGGeometry::Point2D *points = geometry->vertexDataAsPoint2D();
-    QPointF prev = mWorld.toPixels(b2TransformWorldPoint(xf, vertices[1]));
+    QPointF prev = toPixels(b2TransformWorldPoint(xf, vertices[1]));
     for (int i = 2; i < vertexCount; ++i) {
-        const QPointF cur = mWorld.toPixels(b2TransformWorldPoint(xf, vertices[i]));
+        const QPointF cur = toPixels(b2TransformWorldPoint(xf, vertices[i]));
 
         const int triangleStart = (i - 2) * 3;
         points[triangleStart].set(origin.x(), origin.y());
@@ -248,8 +259,8 @@ void DebugDraw::DrawCircle(const b2Pos &center,
     geometry->setDrawingMode(QSGGeometry::DrawLineStrip);
     geometry->setLineWidth(LINE_WIDTH);
 
-    QPointF centerInPixels = mWorld.toPixels(center);
-    qreal radiusInPixels = mWorld.toPixels(radius);
+    QPointF centerInPixels = toPixels(center);
+    qreal radiusInPixels = toPixels(radius);
 
     QSGGeometry::Point2D *points = geometry->vertexDataAsPoint2D();
     for (int i = 0; i <= CIRCLE_SEGMENTS_COUNT; ++i) {
@@ -270,9 +281,9 @@ void DebugDraw::DrawSolidCircle(const b2Pos &center, float radius,
     geometry->setDrawingMode(QSGGeometry::DrawTriangles);
     geometry->setLineWidth(LINE_WIDTH);
 
-    QPointF centerInPixels = mWorld.toPixels(center);
-    QPointF axisInPixels = mWorld.toPixels(axis);
-    qreal radiusInPixels = mWorld.toPixels(radius);
+    QPointF centerInPixels = toPixels(center);
+    QPointF axisInPixels = toPixels(axis);
+    qreal radiusInPixels = toPixels(radius);
     axisInPixels.setX(centerInPixels.x() + radius * axisInPixels.x());
     axisInPixels.setY(centerInPixels.y() + radius * axisInPixels.y());
 
@@ -308,8 +319,8 @@ void DebugDraw::DrawSegment(const b2Pos &p1,
                             const b2Pos &p2,
                             b2HexColor color)
 {
-    QPointF p1InPixels = mWorld.toPixels(p1);
-    QPointF p2InPixels = mWorld.toPixels(p2);
+    QPointF p1InPixels = toPixels(p1);
+    QPointF p2InPixels = toPixels(p2);
 
     QSGGeometry *geometry = new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(), 2);
     geometry->setDrawingMode(QSGGeometry::DrawLines);
@@ -323,8 +334,8 @@ void DebugDraw::DrawSegment(const b2Pos &p1,
 
 void DebugDraw::DrawTransform(const b2WorldTransform &xf)
 {
-    QPointF p1 = mWorld.toPixels(xf.p);
-    QPointF p2 = mWorld.toPixels(b2Rot_GetXAxis(xf.q));
+    QPointF p1 = toPixels(xf.p);
+    QPointF p2 = toPixels(b2Rot_GetXAxis(xf.q));
     p2 = QPointF(p1.x() + mAxisScale * p2.x(),
                  p1.y() + mAxisScale * p2.y());
 
@@ -335,7 +346,7 @@ void DebugDraw::DrawTransform(const b2WorldTransform &xf)
     geometryX->vertexDataAsPoint2D()[1].set(p2.x(), p2.y());
     createNode(geometryX,Qt::blue);
 
-    p2 = mWorld.toPixels(b2Rot_GetYAxis(xf.q));
+    p2 = toPixels(b2Rot_GetYAxis(xf.q));
     p2 = QPointF(p1.x() + mAxisScale * p2.x(),
                  p1.y() + mAxisScale * p2.y());
 
@@ -352,7 +363,7 @@ void DebugDraw::DrawPoint(const b2Pos &p, float size, b2HexColor color)
 {
     // Box2D supplies the point size in pixels. Line width doesn't size points.
     QRectF rect(0, 0, size, size);
-    rect.moveCenter(mWorld.toPixels(p));
+    rect.moveCenter(toPixels(p));
     mRoot->appendChildNode(new QSGSimpleRectNode(rect, toQColor(color)));
 }
 
@@ -380,6 +391,7 @@ void Box2DDebugDraw::setAxisScale(qreal axisScale)
 {
     if (mAxisScale != axisScale) {
         mAxisScale = axisScale;
+        update();
         emit axisScaleChanged();
     }
 }
@@ -388,6 +400,7 @@ void Box2DDebugDraw::setFlags(DebugFlags flags)
 {
     if (mFlags != flags) {
         mFlags = flags;
+        update();
         emit flagsChanged();
     }
 }
@@ -405,7 +418,31 @@ void Box2DDebugDraw::setWorld(Box2DWorld *world)
     if (mWorld)
         connect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::onWorldStepped);
 
+    update();
     emit worldChanged();
+}
+
+Box2DReplay *Box2DDebugDraw::replay() const
+{
+    return mReplay;
+}
+
+void Box2DDebugDraw::setReplay(Box2DReplay *replay)
+{
+    if (replay == mReplay)
+        return;
+    if (mReplay)
+        disconnect(mReplay, nullptr, this, nullptr);
+    mReplay = replay;
+    if (replay) {
+        connect(replay, &Box2DReplay::frameChanged, this, &Box2DDebugDraw::onWorldStepped);
+        connect(replay, &QObject::destroyed, this, [this] {
+            update();
+            emit replayChanged();
+        });
+    }
+    update();
+    emit replayChanged();
 }
 
 QSGNode *Box2DDebugDraw::updatePaintNode(QSGNode *oldNode, QQuickItem::UpdatePaintNodeData *)
@@ -413,13 +450,14 @@ QSGNode *Box2DDebugDraw::updatePaintNode(QSGNode *oldNode, QQuickItem::UpdatePai
     if (oldNode)
         delete oldNode;
 
-    if (!mWorld || B2_IS_NULL(mWorld->world()))
+    if (!mReplay && (!mWorld || B2_IS_NULL(mWorld->world())))
         return nullptr;
 
     QSGTransformNode *root = new QSGTransformNode;
-    DebugDraw debugDraw(root, *mWorld);
+    DebugDraw debugDraw(root, mReplay ? mReplay->pixelsPerMeter() : mWorld->pixelsPerMeter());
     debugDraw.setAxisScale(mAxisScale);
-    debugDraw.draw(mFlags);
+    debugDraw.draw(mFlags, mReplay ? mReplay->world() : mWorld->world(),
+                   mReplay ? mReplay->replay() : nullptr);
     return root;
 }
 

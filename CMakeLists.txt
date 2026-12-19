@@ -74,6 +74,8 @@ set(QML_BOX2D_SOURCES
     box2dprismaticjoint.h
     box2draycast.cpp
     box2draycast.h
+    box2dreplay.cpp
+    box2dreplay.h
     box2drevolutejoint.cpp
     box2drevolutejoint.h
     box2dweldjoint.cpp
@@ -150,6 +152,11 @@ else()
     set(CMAKE_AUTOUIC OFF)
     add_subdirectory(external/box2d EXCLUDE_FROM_ALL)
     set_target_properties(box2d PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+    # Guard zero-length clears in the bundled 3.2.0 snapshot reader.
+    get_target_property(sources box2d SOURCES)
+    list(TRANSFORM sources REPLACE "^snapshot[.]c$" "${CMAKE_CURRENT_SOURCE_DIR}/compat/box2d-snapshot.c")
+    set_property(TARGET box2d PROPERTY SOURCES "${sources}")
   endfunction()
 
   add_bundled_box2d()

@@ -5,7 +5,8 @@ Project {
 
     StaticLibrary {
         name: "box2d"
-        files: ["external/box2d/include/box2d/*.h", "external/box2d/src/*.c"]
+        files: ["external/box2d/include/box2d/*.h", "external/box2d/src/*.c", "compat/box2d-snapshot.c"]
+        excludeFiles: ["external/box2d/src/snapshot.c"]
         Depends { name: "cpp" }
         cpp.cLanguageVersion: "c17"
         cpp.cFlags: qbs.toolchain.contains("gcc") ? ["-ffp-contract=off", "-Wno-unused-value"] : []

@@ -30,6 +30,7 @@
 #include "box2dbody.h"
 #include "box2dfixture.h"
 #include "box2draycast.h"
+#include "box2dreplay.h"
 #include "box2djoint.h"
 
 #include <QElapsedTimer>
@@ -141,6 +142,10 @@ Box2DWorld::Box2DWorld(QObject *parent) :
 
 Box2DWorld::~Box2DWorld()
 {
+    if (mRecording) {
+        b2World_StopRecording(mWorld);
+        b2DestroyRecording(mRecording);
+    }
     for (Box2DBody *body : std::as_const(mBodies)) {
         if (body)
             body->nullifyBody();
@@ -262,8 +267,8 @@ void Box2DWorld::setWorkerCount(int value)
 {
     if (B2_IS_NULL(mWorld) || value < 1 || value > B2_MAX_WORKERS || workerCount() == value)
         return;
-    if (!mBodies.isEmpty() || mStepping) {
-        qmlWarning(this) << "Set workerCount before creating bodies";
+    if (!mBodies.isEmpty() || mStepping || mRecording) {
+        qmlWarning(this) << "Set workerCount before recording or creating bodies";
         return;
     }
 
@@ -396,6 +401,50 @@ void Box2DWorld::componentComplete()
 
     if (mIsRunning)
         mStepDriver->start();
+}
+
+void Box2DWorld::startRecording()
+{
+    if (mRecording || B2_IS_NULL(mWorld))
+        return;
+    mRecording = b2CreateRecording(0);
+    if (mRecording) {
+        b2World_StartRecording(mWorld, mRecording);
+        emit recordingChanged();
+    }
+}
+
+Box2DReplay *Box2DWorld::stopRecording()
+{
+    if (!mRecording)
+        return nullptr;
+    b2World_StopRecording(mWorld);
+    QByteArray data(reinterpret_cast<const char *>(b2Recording_GetData(mRecording)),
+                    b2Recording_GetSize(mRecording));
+    b2DestroyRecording(std::exchange(mRecording, nullptr));
+    auto *result = new Box2DReplay(*this, std::move(data), false);
+    if (B2_IS_NULL(result->world())) {
+        delete result;
+        result = nullptr;
+    }
+    emit recordingChanged();
+    return result;
+}
+
+Box2DReplay *Box2DWorld::snapshot() const
+{
+    if (B2_IS_NULL(mWorld))
+        return nullptr;
+    const int size = b2World_GetSnapshot(mWorld, nullptr, 0);
+    QByteArray data(size, Qt::Uninitialized);
+    if (!size || b2World_GetSnapshot(mWorld, reinterpret_cast<uint8_t *>(data.data()), size) != size)
+        return nullptr;
+    auto *result = new Box2DReplay(*this, std::move(data), true);
+    if (B2_IS_NULL(result->world())) {
+        delete result;
+        return nullptr;
+    }
+    return result;
 }
 
 void Box2DWorld::step()

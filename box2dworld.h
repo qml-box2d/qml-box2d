@@ -42,6 +42,8 @@
 class Box2DBody;
 class Box2DWorld;
 class Box2DRayCast;
+class Box2DReplay;
+Q_MOC_INCLUDE("box2dreplay.h")
 class Box2DFixture;
 Q_MOC_INCLUDE("box2dfixture.h")
 
@@ -145,6 +147,7 @@ class Box2DWorld : public QObject, public QQmlParserStatus
     Q_OBJECT
     QML_NAMED_ELEMENT(World)
 
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
     Q_PROPERTY(bool doublePrecision READ doublePrecision CONSTANT)
     Q_PROPERTY(bool running READ isRunning WRITE setRunning NOTIFY runningChanged)
     Q_PROPERTY(float timeStep READ timeStep WRITE setTimeStep NOTIFY timeStepChanged)
@@ -213,6 +216,11 @@ public:
     void componentComplete() override;
 
     b2WorldId world() const { return mWorld; }
+
+    bool recording() const { return mRecording != nullptr; }
+    Q_INVOKABLE void startRecording();
+    Q_INVOKABLE Box2DReplay *stopRecording();
+    Q_INVOKABLE Box2DReplay *snapshot() const;
 
     Q_INVOKABLE void step();
     Q_INVOKABLE void rayCast(Box2DRayCast *rayCast,
@@ -289,6 +297,7 @@ signals:
     void subStepCountChanged();
     void gravityChanged();
     void runningChanged();
+    void recordingChanged();
     void stepped();
     void enableContactEventsChanged();
     void pixelsPerMeterChanged();
@@ -298,6 +307,7 @@ private:
     QList<QPointer<Box2DBody>> mBodies;
     b2WorldDef mWorldDef = b2DefaultWorldDef();
     b2WorldId mWorld;
+    b2Recording *mRecording = nullptr;
     bool mStepping = false;
     float mTimeStep;
     int mSubStepCount;

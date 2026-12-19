@@ -231,6 +231,51 @@ Item {
             fuzzyCompare(actual.y, expected.y, tolerance)
         }
 
+        function test_recording() {
+            const scene = createTemporaryObject(queryScene, root)
+            const world = scene.world
+            world.startRecording()
+            verify(world.recording)
+            scene.body.linearVelocity = Qt.point(2, 1)
+            world.step()
+            world.rayCastClosest(Qt.point(0, 60), Qt.point(300, 60))
+            const first = world.getStateHash()
+            world.step()
+            const last = world.getStateHash()
+            const replay = world.stopRecording()
+            verify(!world.recording)
+            verify(!replay.snapshot)
+            compare(replay.frameCount, 2)
+            verify(replay.step())
+            compare(replay.frame, 1)
+            compare(replay.queryCount, 1)
+            compare(replay.getStateHash(), first)
+            verify(replay.step())
+            compare(replay.getStateHash(), last)
+            verify(!replay.step())
+            replay.seekFrame(1)
+            compare(replay.getStateHash(), first)
+            replay.restart()
+            compare(replay.frame, 0)
+            compare(world.getStateHash(), last)
+        }
+
+        function test_snapshot() {
+            const scene = createTemporaryObject(queryScene, root)
+            scene.body.linearVelocity = Qt.point(-1, 0)
+            scene.world.step()
+            const initial = scene.world.getStateHash()
+            const copy = scene.world.snapshot()
+            verify(copy.snapshot)
+            compare(copy.getStateHash(), initial)
+            copy.step()
+            compare(scene.world.getStateHash(), initial)
+            scene.world.step()
+            compare(copy.getStateHash(), scene.world.getStateHash())
+            copy.restart()
+            compare(copy.getStateHash(), initial)
+        }
+
         function test_worldSettings() {
             const world = createTemporaryObject(extraWorld, root) as World
             world.enableWarmStarting = false
