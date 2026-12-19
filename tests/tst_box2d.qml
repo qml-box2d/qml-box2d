@@ -130,6 +130,10 @@ Item {
         }
     }
 
+    Component { id: extraWorld; World { running: false } }
+    Component { id: extraBox; Box { width: 10; height: 10; density: 1 } }
+    Component { id: extraTarget; Item {} }
+
     TestCase {
         name: "Box2D"
         when: windowShown
@@ -141,6 +145,36 @@ Item {
             compare(scene.world.enableContactEvents, false)
             scene.world.step()
             compare(scene.contacts, 1)
+        }
+
+        function test_independentLifetimes() {
+            const scene = createTemporaryObject(worldScene, root)
+            const body = scene.body
+            const world = extraWorld.createObject(scene)
+            const box = extraBox.createObject(scene)
+            const target = extraTarget.createObject(scene)
+            body.world = world
+            body.bodyType = Body.Dynamic
+            body.target = target
+            body.addFixture(box)
+            compare(body.fixtures.length, 1)
+            verify(body.getMass() > 0)
+
+            target.destroy()
+            tryVerify(() => body.target === null)
+            world.step()
+            world.pixelsPerMeter = 40
+
+            world.destroy()
+            tryVerify(() => body.world === null)
+            box.width = 20
+            body.world = scene.second
+            verify(body.getMass() > 0)
+
+            box.destroy()
+            tryVerify(() => body.fixtures.length === 0)
+            compare(body.getMass(), 0)
+            scene.second.step()
         }
 
         function test_worldChanged() {

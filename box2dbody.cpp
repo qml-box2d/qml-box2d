@@ -75,6 +75,11 @@ Box2DBody::~Box2DBody()
         mWorld->world().DestroyBody(mBody);
 }
 
+Box2DWorld *Box2DBody::world() const
+{
+    return mWorld;
+}
+
 void Box2DBody::setLinearDamping(float linearDamping)
 {
     if (mBodyDef.linearDamping == linearDamping)
@@ -232,7 +237,7 @@ void Box2DBody::append_fixture(QQmlListProperty<Box2DFixture> *list,
                                Box2DFixture *fixture)
 {
     Box2DBody *body = static_cast<Box2DBody*>(list->object);
-    body->mFixtures.append(fixture);
+    body->addFixture(fixture);
 }
 
 QList<Box2DFixture*>::size_type Box2DBody::count_fixture(QQmlListProperty<Box2DFixture> *list)
@@ -261,9 +266,22 @@ QPointF Box2DBody::originOffset() const
 
 void Box2DBody::addFixture(Box2DFixture *fixture)
 {
+    if (!fixture || mFixtures.contains(fixture))
+        return;
+
     mFixtures.append(fixture);
+    connect(fixture, &QObject::destroyed, this, [this] {
+        mFixtures.removeAll(nullptr);
+    });
     if (mBody)
         fixture->initialize(this);
+}
+
+void Box2DBody::nullifyBody()
+{
+    mBody = nullptr;
+    for (Box2DFixture *fixture : std::as_const(mFixtures))
+        fixture->nullifyFixture();
 }
 
 void Box2DBody::createBody()
@@ -506,8 +524,10 @@ void Box2DBody::onWorldPixelsPerMeterChanged()
     if (mBody) {
         for (Box2DFixture *fixture : std::as_const(mFixtures))
             fixture->recreateFixture();
-        markTransformDirty();
-        updateTransform();
+        if (mTarget) {
+            markTransformDirty();
+            updateTransform();
+        }
     }
 }
 

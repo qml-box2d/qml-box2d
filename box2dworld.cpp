@@ -33,6 +33,8 @@
 #include "box2djoint.h"
 #include "box2draycast.h"
 
+#include <QPointer>
+
 #include <utility>
 
 StepDriver::StepDriver(Box2DWorld *world)
@@ -62,8 +64,8 @@ public:
     };
 
     Type type;
-    Box2DFixture *fixtureA;
-    Box2DFixture *fixtureB;
+    QPointer<Box2DFixture> fixtureA;
+    QPointer<Box2DFixture> fixtureB;
 };
 
 class ContactListener : public b2ContactListener
@@ -122,7 +124,7 @@ void ContactListener::PostSolve(b2Contact *contact, const b2ContactImpulse *impu
     emit mWorld->postSolve(&mContact);
 }
 
-static Box2DWorld * mDefaultWorld;
+static QPointer<Box2DWorld> mDefaultWorld;
 
 Box2DWorld::Box2DWorld(QObject *parent) :
     QObject(parent),
@@ -155,8 +157,6 @@ Box2DWorld::~Box2DWorld()
     for (b2Joint *joint = mWorld.GetJointList(); joint; joint = joint->GetNext())
         toBox2DJoint(joint)->nullifyJoint();
     enableContactListener(false);
-    if (mDefaultWorld == this)
-        mDefaultWorld = nullptr;
 }
 
 void Box2DWorld::setTimeStep(float timeStep)
@@ -285,9 +285,10 @@ void Box2DWorld::SayGoodbye(b2Joint *joint)
 
 void Box2DWorld::SayGoodbye(b2Fixture *fixture)
 {
-    if (mContactListener) {
-        Box2DFixture *f = toBox2DFixture(fixture);
+    Box2DFixture *f = toBox2DFixture(fixture);
+    f->nullifyFixture();
 
+    if (mContactListener) {
         QList<ContactEvent> events = mContactListener->events();
         for (int i = events.count() - 1; i >= 0; i--) {
             if(events.at(i).fixtureA == f || events.at(i).fixtureB == f)
@@ -325,14 +326,18 @@ void Box2DWorld::step()
         // Handlers can disable the listener or queue events for the next step.
         const auto events = mContactListener->takeEvents();
         for (const ContactEvent &event : events) {
+            if (!event.fixtureA || !event.fixtureB)
+                continue;
             switch (event.type) {
             case ContactEvent::BeginContact:
                 emit event.fixtureA->beginContact(event.fixtureB);
-                emit event.fixtureB->beginContact(event.fixtureA);
+                if (event.fixtureA && event.fixtureB)
+                    emit event.fixtureB->beginContact(event.fixtureA);
                 break;
             case ContactEvent::EndContact:
                 emit event.fixtureA->endContact(event.fixtureB);
-                emit event.fixtureB->endContact(event.fixtureA);
+                if (event.fixtureA && event.fixtureB)
+                    emit event.fixtureB->endContact(event.fixtureA);
                 break;
             }
         }

@@ -27,6 +27,7 @@
 #define BOX2DGEARJOINT_H
 
 #include "box2djoint.h"
+#include <QPointer>
 #include <box2d/box2d.h>
 
 class Box2DGearJoint : public Box2DJoint
@@ -63,8 +64,8 @@ protected:
 private:
     QMetaObject::Connection m_joint1Created;
     QMetaObject::Connection m_joint2Created;
-    Box2DJoint *m_joint1;
-    Box2DJoint *m_joint2;
+    QPointer<Box2DJoint> m_joint1;
+    QPointer<Box2DJoint> m_joint2;
     float m_ratio;
 };
 

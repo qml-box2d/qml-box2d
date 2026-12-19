@@ -292,6 +292,11 @@ Box2DDebugDraw::Box2DDebugDraw(QQuickItem *parent) :
     setWorld(Box2DWorld::defaultWorld());
 }
 
+Box2DWorld *Box2DDebugDraw::world() const
+{
+    return mWorld;
+}
+
 void Box2DDebugDraw::setAxisScale(qreal axisScale)
 {
     if (mAxisScale != axisScale) {

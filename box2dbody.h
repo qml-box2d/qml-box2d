@@ -31,6 +31,7 @@
 #ifndef BOX2DBODY_H
 #define BOX2DBODY_H
 
+#include <QPointer>
 #include <QtQml/qqmlregistration.h>
 #include <QQuickItem>
 #include <box2d/box2d.h>
@@ -166,14 +167,14 @@ private:
 
     void createBody();
 
-    Box2DWorld *mWorld;
-    QQuickItem *mTarget;
+    QPointer<Box2DWorld> mWorld;
+    QPointer<QQuickItem> mTarget;
     b2Body *mBody;
     b2BodyDef mBodyDef;
     bool mComponentComplete;
     bool mTransformDirty;
     bool mCreatePending;
-    QList<Box2DFixture*> mFixtures;
+    QList<QPointer<Box2DFixture>> mFixtures;
 
     static void append_fixture(QQmlListProperty<Box2DFixture> *list,
                                Box2DFixture *fixture);
@@ -227,24 +228,14 @@ inline float Box2DBody::gravityScale() const
     return mBodyDef.gravityScale;
 }
 
-inline void Box2DBody::nullifyBody()
-{
-    mBody = nullptr;
-}
-
 inline b2Body *Box2DBody::body() const
 {
     return mBody;
 }
 
-inline Box2DWorld *Box2DBody::world() const
-{
-    return mWorld;
-}
-
 inline bool Box2DBody::transformDirty() const
 {
-    return mTransformDirty;
+    return mTarget && mTransformDirty;
 }
 
 

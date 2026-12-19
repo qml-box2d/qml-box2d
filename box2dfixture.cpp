@@ -42,6 +42,12 @@ Box2DFixture::Box2DFixture(QObject *parent) :
     mFixtureDef.userData.pointer = reinterpret_cast<uintptr_t>(this);
 }
 
+Box2DFixture::~Box2DFixture()
+{
+    if (mFixture && mBody && mBody->body())
+        mBody->body()->DestroyFixture(mFixture);
+}
+
 float Box2DFixture::density() const
 {
     return mFixtureDef.density;
@@ -171,10 +177,12 @@ void Box2DFixture::initialize(Box2DBody *body)
 
 void Box2DFixture::recreateFixture()
 {
-    if (!mBody)
+    if (!mBody || !mBody->body())
         return;
-    if (mFixture)
+    if (mFixture) {
         mBody->body()->DestroyFixture(mFixture);
+        mFixture = nullptr;
+    }
     initialize(mBody);
 }
 

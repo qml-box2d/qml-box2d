@@ -27,6 +27,7 @@
 #ifndef BOX2DJOINT_H
 #define BOX2DJOINT_H
 
+#include <QPointer>
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
 #include <QPointF>
@@ -121,9 +122,9 @@ private:
     bool mCollideConnected;
     bool mComponentComplete;
     bool mInitializePending;
-    Box2DBody *mBodyA;
-    Box2DBody *mBodyB;
-    Box2DWorld *mWorld;
+    QPointer<Box2DBody> mBodyA;
+    QPointer<Box2DBody> mBodyB;
+    QPointer<Box2DWorld> mWorld;
     b2Joint *mJoint;
 };
 
@@ -137,24 +138,9 @@ inline bool Box2DJoint::collideConnected() const
     return mCollideConnected;
 }
 
-inline Box2DBody *Box2DJoint::bodyA() const
-{
-    return mBodyA;
-}
-
-inline Box2DBody *Box2DJoint::bodyB() const
-{
-    return mBodyB;
-}
-
 inline void Box2DJoint::nullifyJoint()
 {
     mJoint = nullptr;
-}
-
-inline Box2DWorld *Box2DJoint::world() const
-{
-    return mWorld;
 }
 
 inline b2Joint *Box2DJoint::joint() const

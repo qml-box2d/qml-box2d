@@ -49,6 +49,21 @@ Box2DJoint::~Box2DJoint()
         mWorld->world().DestroyJoint(mJoint);
 }
 
+Box2DBody *Box2DJoint::bodyA() const
+{
+    return mBodyA;
+}
+
+Box2DBody *Box2DJoint::bodyB() const
+{
+    return mBodyB;
+}
+
+Box2DWorld *Box2DJoint::world() const
+{
+    return mWorld;
+}
+
 void Box2DJoint::setCollideConnected(bool collideConnected)
 {
     if (mCollideConnected == collideConnected)

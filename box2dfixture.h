@@ -28,6 +28,7 @@
 #ifndef BOX2DFIXTURE_H
 #define BOX2DFIXTURE_H
 
+#include <QPointer>
 #include <QtQml/qqmlregistration.h>
 #include <QQuickItem>
 #include <QFlags>
@@ -53,6 +54,7 @@ class Box2DFixture : public QObject
 
 public:
     explicit Box2DFixture(QObject *parent = nullptr);
+    ~Box2DFixture() override;
 
     enum CategoryFlag {Category1 = 0x0001, Category2 = 0x0002, Category3 = 0x0004, Category4 = 0x0008,
                        Category5 = 0x0010, Category6 = 0x0020, Category7 = 0x0040, Category8 = 0x0080,
@@ -87,6 +89,7 @@ public:
 
     void initialize(Box2DBody *body);
     void recreateFixture();
+    void nullifyFixture() { mFixture = nullptr; }
 
     Q_INVOKABLE Box2DBody *getBody() const;
 
@@ -107,7 +110,7 @@ protected:
 
     b2Fixture *mFixture;
     b2FixtureDef mFixtureDef;
-    Box2DBody *mBody;
+    QPointer<Box2DBody> mBody;
 };
 
 Q_DECLARE_OPERATORS_FOR_FLAGS(Box2DFixture::CategoryFlags)

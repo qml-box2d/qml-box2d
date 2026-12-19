@@ -27,6 +27,7 @@
 #ifndef BOX2DDEBUGDRAW_H
 #define BOX2DDEBUGDRAW_H
 
+#include <QPointer>
 #include <QtQml/qqmlregistration.h>
 #include <QQuickItem>
 
@@ -76,7 +77,7 @@ signals:
 private:
     void onWorldStepped();
 
-    Box2DWorld *mWorld;
+    QPointer<Box2DWorld> mWorld;
     qreal mAxisScale;
     DebugFlags mFlags;
 };
@@ -91,11 +92,6 @@ inline qreal Box2DDebugDraw::axisScale() const
 inline Box2DDebugDraw::DebugFlags Box2DDebugDraw::flags() const
 {
     return mFlags;
-}
-
-inline Box2DWorld *Box2DDebugDraw::world() const
-{
-    return mWorld;
 }
 
 #endif // BOX2DDEBUGDRAW_H
