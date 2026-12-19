@@ -151,6 +151,11 @@ void Box2DJoint::initializeJointDef(b2JointDef &def)
     def.userData = this;
     def.bodyIdA = bodyA()->body();
     def.bodyIdB = bodyB()->body();
+    def.forceThreshold = mForceThreshold;
+    def.torqueThreshold = mTorqueThreshold;
+    def.constraintHertz = mConstraintHertz;
+    def.constraintDampingRatio = mConstraintDampingRatio;
+    def.drawScale = mDrawScale;
     def.collideConnected = mCollideConnected;
 }
 
@@ -226,6 +231,77 @@ void Box2DAnchoredJoint::setReference(b2JointDef &def, bool automatic, float deg
                                                 b2Body_GetRotation(def.bodyIdA))
                                   : b2MakeRot(-toRadians(degrees));
     def.localFrameB.q = b2MulRot(offset, def.localFrameA.q);
+}
+
+void Box2DJoint::setForceThreshold(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mForceThreshold == value)
+        return;
+    mForceThreshold = value;
+    if (hasJoint()) {
+        b2Joint_SetForceThreshold(joint(), value);
+        wakeBodies();
+    }
+    emit forceThresholdChanged();
+}
+
+void Box2DJoint::setTorqueThreshold(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mTorqueThreshold == value)
+        return;
+    mTorqueThreshold = value;
+    if (hasJoint()) {
+        b2Joint_SetTorqueThreshold(joint(), value);
+        wakeBodies();
+    }
+    emit torqueThresholdChanged();
+}
+
+void Box2DJoint::setConstraintHertz(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mConstraintHertz == value)
+        return;
+    mConstraintHertz = value;
+    if (hasJoint()) {
+        b2Joint_SetConstraintTuning(joint(), value, mConstraintDampingRatio);
+        wakeBodies();
+    }
+    emit constraintHertzChanged();
+}
+
+void Box2DJoint::setConstraintDampingRatio(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mConstraintDampingRatio == value)
+        return;
+    mConstraintDampingRatio = value;
+    if (hasJoint()) {
+        b2Joint_SetConstraintTuning(joint(), mConstraintHertz, value);
+        wakeBodies();
+    }
+    emit constraintDampingRatioChanged();
+}
+
+void Box2DJoint::setDrawScale(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mDrawScale == value)
+        return;
+    mDrawScale = value;
+    initialize();
+    emit drawScaleChanged();
+}
+
+float Box2DJoint::getLinearSeparation() const
+{
+    if (mJointType == MoverJoint || mJointType == PogoJoint)
+        return 0;
+    return hasJoint() ? world()->toPixels(b2Joint_GetLinearSeparation(joint())) : 0;
+}
+
+float Box2DJoint::getAngularSeparation() const
+{
+    if (mJointType == MoverJoint || mJointType == PogoJoint)
+        return 0;
+    return hasJoint() ? toDegrees(b2Joint_GetAngularSeparation(joint())) : 0;
 }
 
 #include "moc_box2djoint.cpp"

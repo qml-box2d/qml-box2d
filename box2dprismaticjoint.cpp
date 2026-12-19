@@ -136,12 +136,69 @@ float Box2DPrismaticJoint::getJointSpeed() const
     return hasJoint() ? b2PrismaticJoint_GetCurrentSpeed(joint()) : 0;
 }
 
+void Box2DPrismaticJoint::setEnableSpring(bool value)
+{
+    if (mEnableSpring == value)
+        return;
+    mEnableSpring = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_EnableSpring(joint(), value);
+        wakeBodies();
+    }
+    emit enableSpringChanged();
+}
+
+void Box2DPrismaticJoint::setHertz(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mHertz == value)
+        return;
+    mHertz = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_SetSpringHertz(joint(), value);
+        wakeBodies();
+    }
+    emit hertzChanged();
+}
+
+void Box2DPrismaticJoint::setDampingRatio(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mDampingRatio == value)
+        return;
+    mDampingRatio = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_SetSpringDampingRatio(joint(), value);
+        wakeBodies();
+    }
+    emit dampingRatioChanged();
+}
+
+void Box2DPrismaticJoint::setTargetTranslation(float value)
+{
+    if (!qIsFinite(value) || mTargetTranslation == value)
+        return;
+    mTargetTranslation = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_SetTargetTranslation(joint(), world()->toMeters(value));
+        wakeBodies();
+    }
+    emit targetTranslationChanged();
+}
+
+float Box2DPrismaticJoint::getMotorForce() const
+{
+    return hasJoint() ? b2PrismaticJoint_GetCurrentMotorForce(joint()) : 0;
+}
+
 b2JointId Box2DPrismaticJoint::createJoint()
 {
     auto def = b2DefaultPrismaticJointDef();
     initializeFrames(def.base);
     def.base.localFrameA.q = b2MakeRotFromUnitVector(b2Normalize(invertY(mLocalAxisA)));
     setReference(def.base, mDefaultReferenceAngle, mReferenceAngle);
+    def.enableSpring = mEnableSpring;
+    def.hertz = mHertz;
+    def.dampingRatio = mDampingRatio;
+    def.targetTranslation = world()->toMeters(mTargetTranslation);
     def.enableLimit = mEnableLimit;
     def.lowerTranslation = world()->toMeters(qMin(mLowerTranslation, mUpperTranslation));
     def.upperTranslation = world()->toMeters(qMax(mLowerTranslation, mUpperTranslation));

@@ -42,6 +42,11 @@ class Box2DRevoluteJoint : public Box2DAnchoredJoint
     Q_PROPERTY(float motorSpeed READ motorSpeed WRITE setMotorSpeed NOTIFY motorSpeedChanged)
     Q_PROPERTY(float maxMotorTorque READ maxMotorTorque WRITE setMaxMotorTorque NOTIFY maxMotorTorqueChanged)
 
+    Q_PROPERTY(bool enableSpring READ enableSpring WRITE setEnableSpring NOTIFY enableSpringChanged)
+    Q_PROPERTY(float hertz READ hertz WRITE setHertz NOTIFY hertzChanged)
+    Q_PROPERTY(float dampingRatio READ dampingRatio WRITE setDampingRatio NOTIFY dampingRatioChanged)
+    Q_PROPERTY(float targetAngle READ targetAngle WRITE setTargetAngle NOTIFY targetAngleChanged)
+
 public:
     explicit Box2DRevoluteJoint(QObject *parent = nullptr);
 
@@ -69,7 +74,25 @@ public:
     Q_INVOKABLE float getJointAngle() const;
     Q_INVOKABLE float getJointSpeed() const;
 
+    bool enableSpring() const { return mEnableSpring; }
+    void setEnableSpring(bool value);
+
+    float hertz() const { return mHertz; }
+    void setHertz(float value);
+
+    float dampingRatio() const { return mDampingRatio; }
+    void setDampingRatio(float value);
+
+    float targetAngle() const { return mTargetAngle; }
+    void setTargetAngle(float value);
+
+    Q_INVOKABLE float getMotorTorque() const;
+
 signals:
+    void enableSpringChanged();
+    void hertzChanged();
+    void dampingRatioChanged();
+    void targetAngleChanged();
     void referenceAngleChanged();
     void enableLimitChanged();
     void lowerAngleChanged();
@@ -82,6 +105,10 @@ protected:
     b2JointId createJoint() override;
 
 private:
+    bool mEnableSpring = false;
+    float mHertz = 0;
+    float mDampingRatio = 0;
+    float mTargetAngle = 0;
     float mReferenceAngle = 0;
     bool mDefaultReferenceAngle = true;
     bool mEnableLimit = false;

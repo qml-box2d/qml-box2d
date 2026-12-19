@@ -27,6 +27,8 @@
 #ifndef BOX2DJOINT_H
 #define BOX2DJOINT_H
 
+#include <cfloat>
+
 #include <QPointer>
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
@@ -50,6 +52,12 @@ class Box2DJoint : public QObject, public QQmlParserStatus
     Q_PROPERTY(Box2DBody *bodyA READ bodyA WRITE setBodyA NOTIFY bodyAChanged)
     Q_PROPERTY(Box2DBody *bodyB READ bodyB WRITE setBodyB NOTIFY bodyBChanged)
 
+    Q_PROPERTY(float forceThreshold READ forceThreshold WRITE setForceThreshold NOTIFY forceThresholdChanged)
+    Q_PROPERTY(float torqueThreshold READ torqueThreshold WRITE setTorqueThreshold NOTIFY torqueThresholdChanged)
+    Q_PROPERTY(float constraintHertz READ constraintHertz WRITE setConstraintHertz NOTIFY constraintHertzChanged)
+    Q_PROPERTY(float constraintDampingRatio READ constraintDampingRatio WRITE setConstraintDampingRatio NOTIFY constraintDampingRatioChanged)
+    Q_PROPERTY(float drawScale READ drawScale WRITE setDrawScale NOTIFY drawScaleChanged)
+
 public:
     enum JointType {
         UnknownJoint,
@@ -58,7 +66,10 @@ public:
         DistanceJoint,
         WheelJoint,
         WeldJoint,
-        MotorJoint
+        MotorJoint,
+        FilterJoint,
+        MoverJoint,
+        PogoJoint
     };
     Q_ENUM(JointType)
 
@@ -83,6 +94,7 @@ public:
     b2JointId joint() const { return mJoint; }
     bool hasJoint() const { return B2_IS_NON_NULL(mJoint); }
 
+    Q_INVOKABLE void wakeBodies() const;
     Q_INVOKABLE QPointF getReactionForce() const;
     Q_INVOKABLE float getReactionTorque() const;
 
@@ -90,18 +102,46 @@ public:
     void classBegin() override {}
     void componentComplete() override;
 
+    float forceThreshold() const { return mForceThreshold; }
+    void setForceThreshold(float value);
+
+    float torqueThreshold() const { return mTorqueThreshold; }
+    void setTorqueThreshold(float value);
+
+    float constraintHertz() const { return mConstraintHertz; }
+    void setConstraintHertz(float value);
+
+    float constraintDampingRatio() const { return mConstraintDampingRatio; }
+    void setConstraintDampingRatio(float value);
+
+    float drawScale() const { return mDrawScale; }
+    void setDrawScale(float value);
+
+    Q_INVOKABLE float getLinearSeparation() const;
+    Q_INVOKABLE float getAngularSeparation() const;
+
 protected:
     virtual b2JointId createJoint() = 0;
     void initializeJointDef(b2JointDef &def);
-    void wakeBodies() const;
 
 signals:
+    void forceThresholdChanged();
+    void torqueThresholdChanged();
+    void constraintHertzChanged();
+    void constraintDampingRatioChanged();
+    void drawScaleChanged();
+    void thresholdExceeded();
     void collideConnectedChanged();
     void bodyAChanged();
     void bodyBChanged();
     void created();
 
 private:
+    float mForceThreshold = FLT_MAX;
+    float mTorqueThreshold = FLT_MAX;
+    float mConstraintHertz = 60;
+    float mConstraintDampingRatio = 2;
+    float mDrawScale = 1;
     QMetaObject::Connection mBodyACreated;
     QMetaObject::Connection mBodyBCreated;
     JointType mJointType;

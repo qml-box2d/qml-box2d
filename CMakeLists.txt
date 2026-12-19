@@ -58,12 +58,18 @@ set(QML_BOX2D_SOURCES
     box2ddebugdraw.h
     box2ddistancejoint.cpp
     box2ddistancejoint.h
+    box2dfilterjoint.cpp
+    box2dfilterjoint.h
     box2dfixture.cpp
     box2dfixture.h
     box2djoint.cpp
     box2djoint.h
     box2dmotorjoint.cpp
     box2dmotorjoint.h
+    box2dmoverjoint.cpp
+    box2dmoverjoint.h
+    box2dpogojoint.cpp
+    box2dpogojoint.h
     box2dprismaticjoint.cpp
     box2dprismaticjoint.h
     box2draycast.cpp

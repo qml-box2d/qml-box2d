@@ -42,6 +42,10 @@ class Box2DWheelJoint : public Box2DAnchoredJoint
     Q_PROPERTY(float motorSpeed READ motorSpeed WRITE setMotorSpeed NOTIFY motorSpeedChanged)
     Q_PROPERTY(float maxMotorTorque READ maxMotorTorque WRITE setMaxMotorTorque NOTIFY maxMotorTorqueChanged)
 
+    Q_PROPERTY(bool enableLimit READ enableLimit WRITE setEnableLimit NOTIFY enableLimitChanged)
+    Q_PROPERTY(float lowerTranslation READ lowerTranslation WRITE setLowerTranslation NOTIFY lowerTranslationChanged)
+    Q_PROPERTY(float upperTranslation READ upperTranslation WRITE setUpperTranslation NOTIFY upperTranslationChanged)
+
 public:
     explicit Box2DWheelJoint(QObject *parent = nullptr);
 
@@ -69,7 +73,21 @@ public:
     Q_INVOKABLE float getJointTranslation() const;
     Q_INVOKABLE float getJointSpeed() const;
 
+    bool enableLimit() const { return mEnableLimit; }
+    void setEnableLimit(bool value);
+
+    float lowerTranslation() const { return mLowerTranslation; }
+    void setLowerTranslation(float value);
+
+    float upperTranslation() const { return mUpperTranslation; }
+    void setUpperTranslation(float value);
+
+    Q_INVOKABLE float getMotorTorque() const;
+
 signals:
+    void enableLimitChanged();
+    void lowerTranslationChanged();
+    void upperTranslationChanged();
     void localAxisAChanged();
     void enableSpringChanged();
     void hertzChanged();
@@ -82,6 +100,9 @@ protected:
     b2JointId createJoint() override;
 
 private:
+    bool mEnableLimit = false;
+    float mLowerTranslation = 0;
+    float mUpperTranslation = 0;
     QPointF mLocalAxisA = {1, 0};
     bool mEnableSpring = true;
     float mHertz = 1;

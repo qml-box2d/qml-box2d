@@ -30,6 +30,7 @@
 #include "box2dbody.h"
 #include "box2dfixture.h"
 #include "box2draycast.h"
+#include "box2djoint.h"
 
 #include <QElapsedTimer>
 #include <QScopedValueRollback>
@@ -250,6 +251,12 @@ void Box2DWorld::step()
     QElapsedTimer timer;
     timer.start();
     const auto events = mEnableContactEvents ? contactEvents(*this) : QList<ContactEvent>();
+    const auto joints = b2World_GetJointEvents(mWorld);
+    QList<b2JointId> overloaded;
+    overloaded.reserve(joints.count);
+    for (int i = 0; i < joints.count; ++i)
+        overloaded.append(joints.jointEvents[i].jointId);
+
     const auto bodies = b2World_GetBodyEvents(mWorld);
     QList<b2BodyMoveEvent> moves;
     moves.reserve(bodies.moveCount);
@@ -268,6 +275,10 @@ void Box2DWorld::step()
         deliver(event, false);
         if (mEnableContactEvents)
             deliver(event, true);
+    }
+    for (auto id : std::as_const(overloaded)) {
+        if (b2Joint_IsValid(id))
+            emit static_cast<Box2DJoint *>(b2Joint_GetUserData(id))->thresholdExceeded();
     }
     mProfile->mEmitSignals = timer.nsecsElapsed() / 1e6;
     emit mProfile->changed();

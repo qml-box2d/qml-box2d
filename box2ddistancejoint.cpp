@@ -126,6 +126,83 @@ void Box2DDistanceJoint::updateLength()
     wakeBodies();
 }
 
+void Box2DDistanceJoint::setLowerSpringForce(float value)
+{
+    if (!qIsFinite(value) || mLowerSpringForce == value)
+        return;
+    mLowerSpringForce = value;
+    if (hasJoint()) {
+        b2DistanceJoint_SetSpringForceRange(joint(), qMin(mLowerSpringForce, mUpperSpringForce),
+                                           qMax(mLowerSpringForce, mUpperSpringForce));
+        wakeBodies();
+    }
+    emit lowerSpringForceChanged();
+}
+
+void Box2DDistanceJoint::setUpperSpringForce(float value)
+{
+    if (!qIsFinite(value) || mUpperSpringForce == value)
+        return;
+    mUpperSpringForce = value;
+    if (hasJoint()) {
+        b2DistanceJoint_SetSpringForceRange(joint(), qMin(mLowerSpringForce, mUpperSpringForce),
+                                           qMax(mLowerSpringForce, mUpperSpringForce));
+        wakeBodies();
+    }
+    emit upperSpringForceChanged();
+}
+
+void Box2DDistanceJoint::setEnableMotor(bool value)
+{
+    if (mEnableMotor == value)
+        return;
+    mEnableMotor = value;
+    if (hasJoint()) {
+        b2DistanceJoint_EnableMotor(joint(), value);
+        wakeBodies();
+    }
+    emit enableMotorChanged();
+}
+
+void Box2DDistanceJoint::setMaxMotorForce(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mMaxMotorForce == value)
+        return;
+    mMaxMotorForce = value;
+    if (hasJoint()) {
+        b2DistanceJoint_SetMaxMotorForce(joint(), value);
+        wakeBodies();
+    }
+    emit maxMotorForceChanged();
+}
+
+void Box2DDistanceJoint::setMotorSpeed(float value)
+{
+    if (!qIsFinite(value) || mMotorSpeed == value)
+        return;
+    mMotorSpeed = value;
+    if (hasJoint()) {
+        b2DistanceJoint_SetTargetMotorSpeed(joint(), world()->toMeters(value));
+        wakeBodies();
+    }
+    emit motorSpeedChanged();
+}
+
+float Box2DDistanceJoint::getCurrentLength() const
+{
+    return hasJoint() ? world()->toPixels(b2DistanceJoint_GetCurrentLength(joint())) : 0;
+}
+
+float Box2DDistanceJoint::getMotorForce() const
+{
+    return hasJoint() ? b2DistanceJoint_GetCurrentMotorForce(joint()) : 0;
+}
+
+float Box2DDistanceJoint::getSpringForce() const
+{
+    return hasJoint() ? b2DistanceJoint_GetSpringForce(joint()) : 0;
+}
+
 b2JointId Box2DDistanceJoint::createJoint()
 {
     auto def = b2DefaultDistanceJointDef();
@@ -136,6 +213,11 @@ b2JointId Box2DDistanceJoint::createJoint()
         mLength = world()->toPixels(b2Distance(a, b));
     }
     configureLength(def);
+    def.lowerSpringForce = qMin(mLowerSpringForce, mUpperSpringForce);
+    def.upperSpringForce = qMax(mLowerSpringForce, mUpperSpringForce);
+    def.enableMotor = mEnableMotor;
+    def.maxMotorForce = mMaxMotorForce;
+    def.motorSpeed = world()->toMeters(mMotorSpeed);
     def.dampingRatio = mDampingRatio;
     return b2CreateDistanceJoint(world()->world(), &def);
 }

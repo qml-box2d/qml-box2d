@@ -134,6 +134,49 @@ float Box2DWheelJoint::getJointSpeed() const
     return b2Body_GetAngularVelocity(bodyB()->body()) - b2Body_GetAngularVelocity(bodyA()->body());
 }
 
+void Box2DWheelJoint::setEnableLimit(bool value)
+{
+    if (mEnableLimit == value)
+        return;
+    mEnableLimit = value;
+    if (hasJoint()) {
+        b2WheelJoint_EnableLimit(joint(), value);
+        wakeBodies();
+    }
+    emit enableLimitChanged();
+}
+
+void Box2DWheelJoint::setLowerTranslation(float value)
+{
+    if (!qIsFinite(value) || mLowerTranslation == value)
+        return;
+    mLowerTranslation = value;
+    if (hasJoint()) {
+        b2WheelJoint_SetLimits(joint(), world()->toMeters(qMin(mLowerTranslation, mUpperTranslation)),
+                               world()->toMeters(qMax(mLowerTranslation, mUpperTranslation)));
+        wakeBodies();
+    }
+    emit lowerTranslationChanged();
+}
+
+void Box2DWheelJoint::setUpperTranslation(float value)
+{
+    if (!qIsFinite(value) || mUpperTranslation == value)
+        return;
+    mUpperTranslation = value;
+    if (hasJoint()) {
+        b2WheelJoint_SetLimits(joint(), world()->toMeters(qMin(mLowerTranslation, mUpperTranslation)),
+                               world()->toMeters(qMax(mLowerTranslation, mUpperTranslation)));
+        wakeBodies();
+    }
+    emit upperTranslationChanged();
+}
+
+float Box2DWheelJoint::getMotorTorque() const
+{
+    return hasJoint() ? b2WheelJoint_GetCurrentMotorTorque(joint()) : 0;
+}
+
 b2JointId Box2DWheelJoint::createJoint()
 {
     auto def = b2DefaultWheelJointDef();
@@ -142,6 +185,9 @@ b2JointId Box2DWheelJoint::createJoint()
     def.enableSpring = mEnableSpring;
     def.hertz = mHertz;
     def.dampingRatio = mDampingRatio;
+    def.enableLimit = mEnableLimit;
+    def.lowerTranslation = world()->toMeters(qMin(mLowerTranslation, mUpperTranslation));
+    def.upperTranslation = world()->toMeters(qMax(mLowerTranslation, mUpperTranslation));
     def.enableMotor = mEnableMotor;
     def.motorSpeed = toRadians(mMotorSpeed);
     def.maxMotorTorque = mMaxMotorTorque;

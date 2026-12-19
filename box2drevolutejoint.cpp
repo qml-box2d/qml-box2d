@@ -128,11 +128,68 @@ float Box2DRevoluteJoint::getJointSpeed() const
     return hasJoint() ? b2RevoluteJoint_GetCurrentSpeed(joint()) : 0;
 }
 
+void Box2DRevoluteJoint::setEnableSpring(bool value)
+{
+    if (mEnableSpring == value)
+        return;
+    mEnableSpring = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_EnableSpring(joint(), value);
+        wakeBodies();
+    }
+    emit enableSpringChanged();
+}
+
+void Box2DRevoluteJoint::setHertz(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mHertz == value)
+        return;
+    mHertz = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetSpringHertz(joint(), value);
+        wakeBodies();
+    }
+    emit hertzChanged();
+}
+
+void Box2DRevoluteJoint::setDampingRatio(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mDampingRatio == value)
+        return;
+    mDampingRatio = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetSpringDampingRatio(joint(), value);
+        wakeBodies();
+    }
+    emit dampingRatioChanged();
+}
+
+void Box2DRevoluteJoint::setTargetAngle(float value)
+{
+    if (!qIsFinite(value) || mTargetAngle == value)
+        return;
+    mTargetAngle = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetTargetAngle(joint(), toRadians(value));
+        wakeBodies();
+    }
+    emit targetAngleChanged();
+}
+
+float Box2DRevoluteJoint::getMotorTorque() const
+{
+    return hasJoint() ? b2RevoluteJoint_GetCurrentMotorTorque(joint()) : 0;
+}
+
 b2JointId Box2DRevoluteJoint::createJoint()
 {
     auto def = b2DefaultRevoluteJointDef();
     initializeFrames(def.base);
     setReference(def.base, mDefaultReferenceAngle, mReferenceAngle);
+    def.enableSpring = mEnableSpring;
+    def.hertz = mHertz;
+    def.dampingRatio = mDampingRatio;
+    def.targetAngle = toRadians(mTargetAngle);
     def.enableLimit = mEnableLimit;
     def.lowerAngle = toRadians(qMax(mLowerAngle, mUpperAngle));
     def.upperAngle = toRadians(qMin(mLowerAngle, mUpperAngle));

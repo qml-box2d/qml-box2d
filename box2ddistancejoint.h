@@ -41,6 +41,12 @@ class Box2DDistanceJoint : public Box2DAnchoredJoint
     Q_PROPERTY(float hertz READ hertz WRITE setHertz NOTIFY hertzChanged)
     Q_PROPERTY(float dampingRatio READ dampingRatio WRITE setDampingRatio NOTIFY dampingRatioChanged)
 
+    Q_PROPERTY(float lowerSpringForce READ lowerSpringForce WRITE setLowerSpringForce NOTIFY lowerSpringForceChanged)
+    Q_PROPERTY(float upperSpringForce READ upperSpringForce WRITE setUpperSpringForce NOTIFY upperSpringForceChanged)
+    Q_PROPERTY(bool enableMotor READ enableMotor WRITE setEnableMotor NOTIFY enableMotorChanged)
+    Q_PROPERTY(float maxMotorForce READ maxMotorForce WRITE setMaxMotorForce NOTIFY maxMotorForceChanged)
+    Q_PROPERTY(float motorSpeed READ motorSpeed WRITE setMotorSpeed NOTIFY motorSpeedChanged)
+
 public:
     explicit Box2DDistanceJoint(QObject *parent = nullptr);
 
@@ -65,7 +71,31 @@ public:
     float dampingRatio() const { return mDampingRatio; }
     void setDampingRatio(float value);
 
+    float lowerSpringForce() const { return mLowerSpringForce; }
+    void setLowerSpringForce(float value);
+
+    float upperSpringForce() const { return mUpperSpringForce; }
+    void setUpperSpringForce(float value);
+
+    bool enableMotor() const { return mEnableMotor; }
+    void setEnableMotor(bool value);
+
+    float maxMotorForce() const { return mMaxMotorForce; }
+    void setMaxMotorForce(float value);
+
+    float motorSpeed() const { return mMotorSpeed; }
+    void setMotorSpeed(float value);
+
+    Q_INVOKABLE float getCurrentLength() const;
+    Q_INVOKABLE float getMotorForce() const;
+    Q_INVOKABLE float getSpringForce() const;
+
 signals:
+    void lowerSpringForceChanged();
+    void upperSpringForceChanged();
+    void enableMotorChanged();
+    void maxMotorForceChanged();
+    void motorSpeedChanged();
     void lengthChanged();
     void minLengthChanged();
     void maxLengthChanged();
@@ -78,6 +108,11 @@ protected:
     b2JointId createJoint() override;
 
 private:
+    float mLowerSpringForce = -FLT_MAX;
+    float mUpperSpringForce = FLT_MAX;
+    bool mEnableMotor = false;
+    float mMaxMotorForce = 0;
+    float mMotorSpeed = 0;
     void configureLength(b2DistanceJointDef &def) const;
     void updateLength();
 

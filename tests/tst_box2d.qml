@@ -147,6 +147,11 @@ Item {
             vertices: [Qt.point(0, 0), Qt.point(10, 0), Qt.point(20, 0)]
         }
     }
+    Component { id: moverJoint; MoverJoint {} }
+    Component { id: filterJoint; FilterJoint {} }
+    Component { id: pogoJoint; PogoJoint {} }
+    Component { id: prismaticJoint; PrismaticJoint {} }
+    Component { id: revoluteJoint; RevoluteJoint {} }
     Component { id: motorJoint; MotorJoint {} }
     Component { id: extraWorld; World { running: false } }
     Component { id: extraBox; Box { width: 10; height: 10; density: 1 } }
@@ -379,6 +384,94 @@ Item {
             for (let i = 0; i < 120; ++i)
                 scene.world.step()
             fuzzyCompare(scene.box.y, 30, 0.1)
+        }
+
+        function test_mover() {
+            const scene = createTemporaryObject(queryScene, root)
+            const joint = createTemporaryObject(moverJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body,
+                linearVelocity: Qt.point(1, -2), maxVelocityForce: Qt.point(100, 0)
+            }) as MoverJoint
+            scene.world.step()
+            comparePoint(scene.body.linearVelocity, Qt.point(1, 0), 0.001)
+            joint.maxVelocityForce = Qt.point(0, 100)
+            scene.world.step()
+            comparePoint(scene.body.linearVelocity, Qt.point(1, -2), 0.001)
+        }
+
+        function test_filter() {
+            const scene = createTemporaryObject(queryScene, root)
+            const joint = createTemporaryObject(filterJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body
+            }) as FilterJoint
+            scene.item.x = 185
+            scene.world.step()
+            compare(scene.begins, 0)
+            joint.collideConnected = true
+            for (let i = 0; i < 3; ++i)
+                scene.world.step()
+            compare(scene.begins, 1)
+        }
+
+        function test_pogo() {
+            const scene = createTemporaryObject(queryScene, root)
+            const joint = createTemporaryObject(pogoJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body,
+                localAnchorA: Qt.point(110, 100), localAnchorB: Qt.point(10, 10),
+                restLength: 40, hertz: 5, dampingRatio: 1,
+                maxCompressionForce: 100, maxTensionForce: 100
+            }) as PogoJoint
+            fuzzyCompare(joint.getCurrentLength(), 40, 0.01)
+            joint.restLength = 60
+            scene.world.step()
+            verify(joint.getCurrentSpeed() > 0)
+            verify(joint.getCurrentLength() > 40)
+        }
+
+        function test_jointThreshold() {
+            const scene = createTemporaryObject(queryScene, root)
+            const joint = createTemporaryObject(motorJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body,
+                linearVelocity: Qt.point(1, 0), maxVelocityForce: 100
+            }) as MotorJoint
+            joint.forceThreshold = 0.1
+            joint.thresholdExceeded.connect(() => { joint.bodyB = null })
+            scene.world.step()
+            compare(joint.bodyB, null)
+        }
+
+        function test_distanceMotor() {
+            const scene = createTemporaryObject(distanceScene, root)
+            scene.world.gravity = Qt.point(0, 0)
+            scene.joint.maxMotorForce = 50
+            scene.joint.motorSpeed = 30
+            scene.joint.enableMotor = true
+            for (let i = 0; i < 30; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.joint.getCurrentLength(), 25, 0.1)
+        }
+
+        function test_springTargets() {
+            const scene = createTemporaryObject(queryScene, root)
+            const slider = createTemporaryObject(prismaticJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body, localAxisA: Qt.point(1, 0),
+                localAnchorA: Qt.point(110, 60), localAnchorB: Qt.point(10, 10),
+                enableSpring: true, hertz: 5, dampingRatio: 1
+            }) as PrismaticJoint
+            slider.targetTranslation = 20
+            for (let i = 0; i < 60; ++i)
+                scene.world.step()
+            fuzzyCompare(slider.getJointTranslation(), 20, 0.1)
+            slider.bodyB = null
+            const hinge = createTemporaryObject(revoluteJoint, scene, {
+                localAnchorA: Qt.point(130, 60), localAnchorB: Qt.point(10, 10),
+                bodyA: scene.anchor, bodyB: scene.body,
+                enableSpring: true, hertz: 5, dampingRatio: 1
+            }) as RevoluteJoint
+            hinge.targetAngle = -45
+            for (let i = 0; i < 60; ++i)
+                scene.world.step()
+            fuzzyCompare(hinge.getJointAngle(), -45, 0.1)
         }
 
         function test_friction() {
