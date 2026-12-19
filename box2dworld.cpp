@@ -33,6 +33,8 @@
 #include "box2djoint.h"
 #include "box2draycast.h"
 
+#include <utility>
+
 StepDriver::StepDriver(Box2DWorld *world)
     : QAbstractAnimation(world)
     , mWorld(world)
@@ -74,7 +76,7 @@ public:
     void PostSolve(b2Contact *contact, const b2ContactImpulse *impulse) override;
 
     void removeEvent(int index) { mEvents.removeAt(index); }
-    void clearEvents() { mEvents.clear(); }
+    QList<ContactEvent> takeEvents() { return std::exchange(mEvents, {}); }
     const QList<ContactEvent> &events() { return mEvents; }
 
 private:
@@ -233,12 +235,16 @@ void Box2DWorld::setEnableContactEvents(bool enableContactEvents)
 
 void Box2DWorld::enableContactListener(bool enable)
 {
+    if (enable == (mContactListener != nullptr))
+        return;
+
     if (enable) {
         mContactListener = new ContactListener(this);
         mWorld.SetContactListener(mContactListener);
     } else {
         mWorld.SetContactListener(nullptr);
         delete mContactListener;
+        mContactListener = nullptr;
     }
 }
 
@@ -279,7 +285,7 @@ void Box2DWorld::SayGoodbye(b2Joint *joint)
 
 void Box2DWorld::SayGoodbye(b2Fixture *fixture)
 {
-    if (mEnableContactEvents) {
+    if (mContactListener) {
         Box2DFixture *f = toBox2DFixture(fixture);
 
         QList<ContactEvent> events = mContactListener->events();
@@ -315,9 +321,10 @@ void Box2DWorld::step()
     mProfile->mSynchronize = timer.GetMilliseconds();
     timer.Reset();
 
-    if (mEnableContactEvents) {
-        // Emit contact signals
-        foreach (const ContactEvent &event, mContactListener->events()) {
+    if (mContactListener) {
+        // Handlers can disable the listener or queue events for the next step.
+        const auto events = mContactListener->takeEvents();
+        for (const ContactEvent &event : events) {
             switch (event.type) {
             case ContactEvent::BeginContact:
                 emit event.fixtureA->beginContact(event.fixtureB);
@@ -329,7 +336,6 @@ void Box2DWorld::step()
                 break;
             }
         }
-        mContactListener->clearEvents();
     }
 
     mProfile->mEmitSignals = timer.GetMilliseconds();

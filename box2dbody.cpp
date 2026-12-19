@@ -35,6 +35,8 @@
 #include "box2dworld.h"
 #include <qmath.h>
 
+#include <utility>
+
 static bool sync(float &value, float newValue)
 {
     if (qFuzzyCompare(value, newValue))
@@ -291,7 +293,7 @@ void Box2DBody::createBody()
     mBody = mWorld->world().CreateBody(&mBodyDef);
     mCreatePending = false;
     mTransformDirty = false;
-    foreach (Box2DFixture *fixture, mFixtures)
+    for (Box2DFixture *fixture : std::as_const(mFixtures))
         fixture->initialize(this);
     emit bodyCreated();
 }
@@ -502,7 +504,7 @@ void Box2DBody::markTransformDirty()
 void Box2DBody::onWorldPixelsPerMeterChanged()
 {
     if (mBody) {
-        foreach (Box2DFixture *fixture, mFixtures)
+        for (Box2DFixture *fixture : std::as_const(mFixtures))
             fixture->recreateFixture();
         markTransformDirty();
         updateTransform();

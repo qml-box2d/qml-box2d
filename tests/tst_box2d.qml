@@ -102,9 +102,46 @@ Item {
         }
     }
 
+    Component {
+        id: contactScene
+        Item {
+            id: contactRoot
+            property alias world: physicsWorld
+            property int contacts: 0
+
+            World { id: physicsWorld; running: false }
+            Body {
+                world: physicsWorld
+                Box {
+                    width: 20
+                    height: 20
+                    sensor: true
+                    onBeginContact: {
+                        contactRoot.contacts++
+                        physicsWorld.enableContactEvents = false
+                    }
+                }
+            }
+            Body {
+                world: physicsWorld
+                bodyType: Body.Dynamic
+                Box { width: 10; height: 10; density: 1 }
+            }
+        }
+    }
+
     TestCase {
         name: "Box2D"
         when: windowShown
+
+        function test_disableEventsDuringContact() {
+            const scene = createTemporaryObject(contactScene, root)
+            scene.world.step()
+            compare(scene.contacts, 1)
+            compare(scene.world.enableContactEvents, false)
+            scene.world.step()
+            compare(scene.contacts, 1)
+        }
 
         function test_worldChanged() {
             const scene = createTemporaryObject(worldScene, root)
