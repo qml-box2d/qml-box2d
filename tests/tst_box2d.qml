@@ -147,8 +147,7 @@ Item {
             vertices: [Qt.point(0, 0), Qt.point(10, 0), Qt.point(20, 0)]
         }
     }
-    Component { id: frictionJoint; FrictionJoint { maxForce: 1; maxTorque: 1 } }
-    Component { id: motorJoint; MotorJoint { maxForce: 100; maxTorque: 100 } }
+    Component { id: motorJoint; MotorJoint {} }
     Component { id: extraWorld; World { running: false } }
     Component { id: extraBox; Box { width: 10; height: 10; density: 1 } }
     Component { id: extraTarget; Item {} }
@@ -384,8 +383,11 @@ Item {
 
         function test_friction() {
             const scene = createTemporaryObject(queryScene, root)
-            const joint = createTemporaryObject(frictionJoint, scene,
-                                                 {bodyA: scene.anchor, bodyB: scene.body})
+            const joint = createTemporaryObject(motorJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body,
+                localAnchorB: Qt.point(10, 10),
+                maxVelocityForce: 1, maxVelocityTorque: 1
+            })
             scene.body.linearVelocity = Qt.point(1, 0)
             scene.body.angularVelocity = 90
             for (let i = 0; i < 60; ++i)
@@ -395,12 +397,39 @@ Item {
             verify(scene.item.x > 100 && scene.item.x < 130)
         }
 
+        function test_velocityMotor() {
+            const scene = createTemporaryObject(queryScene, root)
+            const joint = createTemporaryObject(motorJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body,
+                localAnchorB: Qt.point(10, 10),
+                linearVelocity: Qt.point(1, -2), angularVelocity: 90
+            }) as MotorJoint
+            scene.world.step()
+            comparePoint(scene.body.linearVelocity, Qt.point(0, 0), 0.001)
+            compare(scene.body.angularVelocity, 0)
+            joint.maxVelocityForce = 100
+            joint.maxVelocityTorque = 100
+            scene.world.step()
+            comparePoint(scene.body.linearVelocity, Qt.point(1, -2), 0.001)
+            fuzzyCompare(scene.body.angularVelocity, 90, 0.01)
+            joint.linearVelocity = Qt.point(-1, 2)
+            joint.angularVelocity = -30
+            scene.world.step()
+            scene.world.step()
+            comparePoint(scene.body.linearVelocity, Qt.point(-1, 2), 0.001)
+            fuzzyCompare(scene.body.angularVelocity, -30, 0.01)
+        }
+
         function test_motor() {
             const scene = createTemporaryObject(queryScene, root)
-            const joint = createTemporaryObject(motorJoint, scene,
-                                                 {bodyA: scene.anchor, bodyB: scene.body})
-            joint.linearOffset = Qt.point(145, 75)
-            joint.angularOffset = 45
+            const joint = createTemporaryObject(motorJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body,
+                linearHertz: 10, linearDampingRatio: 1, maxSpringForce: 100,
+                angularHertz: 10, angularDampingRatio: 1, maxSpringTorque: 100
+            })
+            joint.localAnchorA = Qt.point(145, 75)
+            joint.localAngleA = 90
+            joint.localAngleB = 45
             for (let i = 0; i < 90; ++i)
                 scene.world.step()
             comparePoint(scene.body.toWorldPoint(Qt.point(0, 0)), Qt.point(145, 75), 0.1)

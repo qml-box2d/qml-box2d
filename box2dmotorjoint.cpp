@@ -30,62 +30,84 @@
 #include "box2dworld.h"
 
 Box2DMotorJoint::Box2DMotorJoint(QObject *parent)
-    : Box2DJoint(MotorJoint, parent)
+    : Box2DAnchoredJoint(MotorJoint, parent)
 {
 }
 
-void Box2DMotorJoint::setLinearOffset(QPointF value)
+void Box2DMotorJoint::setLocalAngleA(float value)
 {
-    if (!mDefaultLinearOffset && mLinearOffset == value)
+    if (!qIsFinite(value) || mLocalAngleA == value)
         return;
-    mDefaultLinearOffset = false;
-    mLinearOffset = value;
-    if (hasJoint()) {
-        auto frame = b2Joint_GetLocalFrameA(joint());
-        frame.p = world()->toMeters(value);
-        b2Joint_SetLocalFrameA(joint(), frame);
-        wakeBodies();
-    }
-    emit linearOffsetChanged();
-}
-
-void Box2DMotorJoint::setAngularOffset(float value)
-{
-    if (!qIsFinite(value) || (!mDefaultAngularOffset && mAngularOffset == value))
-        return;
-    mDefaultAngularOffset = false;
-    mAngularOffset = value;
+    mLocalAngleA = value;
     if (hasJoint()) {
         auto frame = b2Joint_GetLocalFrameA(joint());
         frame.q = b2MakeRot(toRadians(value));
         b2Joint_SetLocalFrameA(joint(), frame);
         wakeBodies();
     }
-    emit angularOffsetChanged();
+    emit localAngleAChanged();
 }
 
-void Box2DMotorJoint::setMaxForce(float value)
+void Box2DMotorJoint::setLocalAngleB(float value)
 {
-    if (!qIsFinite(value) || value < 0 || mMaxForce == value)
+    if (!qIsFinite(value) || mLocalAngleB == value)
         return;
-    mMaxForce = value;
+    mLocalAngleB = value;
     if (hasJoint()) {
-        b2MotorJoint_SetMaxSpringForce(joint(), value);
+        auto frame = b2Joint_GetLocalFrameB(joint());
+        frame.q = b2MakeRot(toRadians(value));
+        b2Joint_SetLocalFrameB(joint(), frame);
         wakeBodies();
     }
-    emit maxForceChanged();
+    emit localAngleBChanged();
 }
 
-void Box2DMotorJoint::setMaxTorque(float value)
+void Box2DMotorJoint::setLinearVelocity(QPointF value)
 {
-    if (!qIsFinite(value) || value < 0 || mMaxTorque == value)
+    if (!b2IsValidVec2(invertY(value)) || mLinearVelocity == value)
         return;
-    mMaxTorque = value;
+    mLinearVelocity = value;
     if (hasJoint()) {
-        b2MotorJoint_SetMaxSpringTorque(joint(), value);
+        b2MotorJoint_SetLinearVelocity(joint(), invertY(value));
         wakeBodies();
     }
-    emit maxTorqueChanged();
+    emit linearVelocityChanged();
+}
+
+void Box2DMotorJoint::setAngularVelocity(float value)
+{
+    if (!qIsFinite(value) || mAngularVelocity == value)
+        return;
+    mAngularVelocity = value;
+    if (hasJoint()) {
+        b2MotorJoint_SetAngularVelocity(joint(), toRadians(value));
+        wakeBodies();
+    }
+    emit angularVelocityChanged();
+}
+
+void Box2DMotorJoint::setMaxVelocityForce(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mMaxVelocityForce == value)
+        return;
+    mMaxVelocityForce = value;
+    if (hasJoint()) {
+        b2MotorJoint_SetMaxVelocityForce(joint(), value);
+        wakeBodies();
+    }
+    emit maxVelocityForceChanged();
+}
+
+void Box2DMotorJoint::setMaxVelocityTorque(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mMaxVelocityTorque == value)
+        return;
+    mMaxVelocityTorque = value;
+    if (hasJoint()) {
+        b2MotorJoint_SetMaxVelocityTorque(joint(), value);
+        wakeBodies();
+    }
+    emit maxVelocityTorqueChanged();
 }
 
 void Box2DMotorJoint::setLinearHertz(float value)
@@ -112,6 +134,18 @@ void Box2DMotorJoint::setLinearDampingRatio(float value)
     emit linearDampingRatioChanged();
 }
 
+void Box2DMotorJoint::setMaxSpringForce(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mMaxSpringForce == value)
+        return;
+    mMaxSpringForce = value;
+    if (hasJoint()) {
+        b2MotorJoint_SetMaxSpringForce(joint(), value);
+        wakeBodies();
+    }
+    emit maxSpringForceChanged();
+}
+
 void Box2DMotorJoint::setAngularHertz(float value)
 {
     if (!qIsFinite(value) || value < 0 || mAngularHertz == value)
@@ -136,21 +170,33 @@ void Box2DMotorJoint::setAngularDampingRatio(float value)
     emit angularDampingRatioChanged();
 }
 
+void Box2DMotorJoint::setMaxSpringTorque(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mMaxSpringTorque == value)
+        return;
+    mMaxSpringTorque = value;
+    if (hasJoint()) {
+        b2MotorJoint_SetMaxSpringTorque(joint(), value);
+        wakeBodies();
+    }
+    emit maxSpringTorqueChanged();
+}
+
 b2JointId Box2DMotorJoint::createJoint()
 {
     auto def = b2DefaultMotorJointDef();
-    initializeJointDef(def.base);
-    const auto a = def.base.bodyIdA;
-    const auto b = def.base.bodyIdB;
-    def.base.localFrameA.p = mDefaultLinearOffset
-            ? b2Body_GetLocalPoint(a, b2Body_GetPosition(b)) : world()->toMeters(mLinearOffset);
-    def.base.localFrameA.q = mDefaultAngularOffset
-            ? b2InvMulRot(b2Body_GetRotation(a), b2Body_GetRotation(b)) : b2MakeRot(toRadians(mAngularOffset));
-    def.maxSpringForce = mMaxForce;
-    def.maxSpringTorque = mMaxTorque;
+    initializeFrames(def.base, Origins);
+    def.base.localFrameA.q = b2MakeRot(toRadians(mLocalAngleA));
+    def.base.localFrameB.q = b2MakeRot(toRadians(mLocalAngleB));
+    def.linearVelocity = invertY(mLinearVelocity);
+    def.angularVelocity = toRadians(mAngularVelocity);
+    def.maxVelocityForce = mMaxVelocityForce;
+    def.maxVelocityTorque = mMaxVelocityTorque;
     def.linearHertz = mLinearHertz;
     def.linearDampingRatio = mLinearDampingRatio;
+    def.maxSpringForce = mMaxSpringForce;
     def.angularHertz = mAngularHertz;
     def.angularDampingRatio = mAngularDampingRatio;
+    def.maxSpringTorque = mMaxSpringTorque;
     return b2CreateMotorJoint(world()->world(), &def);
 }

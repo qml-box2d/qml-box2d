@@ -60,14 +60,10 @@ set(QML_BOX2D_SOURCES
     box2ddistancejoint.h
     box2dfixture.cpp
     box2dfixture.h
-    box2dfrictionjoint.cpp
-    box2dfrictionjoint.h
     box2djoint.cpp
     box2djoint.h
     box2dmotorjoint.cpp
     box2dmotorjoint.h
-    box2dmousejoint.cpp
-    box2dmousejoint.h
     box2dprismaticjoint.cpp
     box2dprismaticjoint.h
     box2draycast.cpp

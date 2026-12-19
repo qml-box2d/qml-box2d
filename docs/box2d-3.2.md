@@ -61,10 +61,18 @@ the reported fraction to clip subsequent hits. The order is unspecified.
   default. Weld joints expose `linearHertz`, `linearDampingRatio`,
   `angularHertz` and `angularDampingRatio`. Zero hertz makes a weld rigid
   on the corresponding axis.
-- `MouseJoint` and `FrictionJoint` use motor joints internally. Dragging
-  moves the anchor on body A, while friction limits relative velocities.
-  `MotorJoint` uses linear and angular spring settings like the weld joint
-  in place of `correctionFactor`. Its force and torque caps still apply.
+- Replace `MouseJoint` and `FrictionJoint` with `MotorJoint`. All motor
+  settings default to zero. A motor only acts when its corresponding
+  force or torque cap is positive.
+- For dragging, set `localAnchorB` to the grab point in body B's local
+  coordinates. Move `localAnchorA` on a static body with the pointer.
+  Set `linearHertz`, `linearDampingRatio` and `maxSpringForce`. For
+  rotation use `localAngleA` and `localAngleB` in degrees together with
+  `angularHertz`, `angularDampingRatio` and `maxSpringTorque`.
+- For friction, set `maxVelocityForce` and `maxVelocityTorque` and keep
+  both target velocities at zero. Set `linearVelocity` in metres per
+  second or `angularVelocity` in degrees per second to drive the bodies.
+  Spring and velocity controls can run together.
 - Prismatic motor speed is in pixels per second. Revolute and wheel
   motor speeds use degrees per second. The existing `getJointSpeed()`
   methods return metres per second or radians per second.

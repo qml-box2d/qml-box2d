@@ -13,8 +13,8 @@ Rectangle {
             joint.step += 0.2;
             if (joint.step > width - 150)
                 joint.step = 0;
-            joint.linearOffset = Qt.point(joint.step + 100, Math.sin(joint.step * 6.0));
-            joint.angularOffset = Math.sin(joint.step / 8.0) * 10.0;
+            joint.localAnchorA = Qt.point(joint.step + 100, Math.sin(joint.step * 6.0));
+            joint.localAngleA = Math.sin(joint.step / 8.0) * 10.0;
         }
     }
 
@@ -86,10 +86,14 @@ Rectangle {
         id: joint
         bodyA: berth.body
         bodyB: boat.body
-        maxForce: 1000
-        maxTorque: 1000
+        linearHertz: 10
+        linearDampingRatio: 1
+        maxSpringForce: 1000
+        angularHertz: 10
+        angularDampingRatio: 1
+        maxSpringTorque: 1000
         property double step: 0.0
-        angularOffset: 0
+        localAnchorA: Qt.point(100, 0)
     }
 
     Rectangle {

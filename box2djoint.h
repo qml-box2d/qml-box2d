@@ -56,10 +56,8 @@ public:
         RevoluteJoint,
         PrismaticJoint,
         DistanceJoint,
-        MouseJoint,
         WheelJoint,
         WeldJoint,
-        FrictionJoint,
         MotorJoint
     };
     Q_ENUM(JointType)
@@ -145,7 +143,7 @@ signals:
     void localAnchorBChanged();
 
 protected:
-    enum AnchorMode { Coincident, Centers };
+    enum AnchorMode { Coincident, Centers, Origins };
     void initializeFrames(b2JointDef &def, AnchorMode mode = Coincident);
     void setReference(b2JointDef &def, bool automatic, float degrees) const;
 

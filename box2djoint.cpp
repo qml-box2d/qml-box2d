@@ -203,6 +203,11 @@ void Box2DAnchoredJoint::setLocalAnchorB(QPointF point)
 void Box2DAnchoredJoint::initializeFrames(b2JointDef &def, AnchorMode mode)
 {
     initializeJointDef(def);
+    if (mode == Origins) {
+        def.localFrameA.p = world()->toMeters(mAnchorA);
+        def.localFrameB.p = world()->toMeters(mAnchorB);
+        return;
+    }
     def.localFrameA.p = mDefaultAnchorA ? b2Body_GetLocalCenter(def.bodyIdA)
                                        : world()->toMeters(mAnchorA);
     if (!mDefaultAnchorB)

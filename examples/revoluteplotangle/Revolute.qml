@@ -34,12 +34,11 @@ Item {
     }
 
 
-    MouseJoint {
+    MotorJoint {
         id: mouseJoint
         bodyA: anchor
-        hertz: 5
-        dampingRatio: 0.8
-        maxForce: 100
+        linearHertz: 5
+        linearDampingRatio: 0.8
     }
 
     MouseArea {
@@ -48,14 +47,17 @@ Item {
 
         onPressed: {
             if (pressedBody != null) {
-                mouseJoint.maxForce = pressedBody.getMass() * 500;
-                mouseJoint.target = Qt.point(mouseX, mouseY);
+                mouseJoint.maxSpringForce = pressedBody.getMass() * 500;
+                const point = Qt.point(mouseX, mouseY)
+                mouseJoint.localAnchorA = anchor.toLocalPoint(point)
+                mouseJoint.localAnchorB = pressedBody.toLocalPoint(point)
                 mouseJoint.bodyB = pressedBody;
             }
         }
 
         onPositionChanged: {
-            mouseJoint.target = Qt.point(mouseX, mouseY);
+            if (mouseJoint.bodyB)
+                mouseJoint.localAnchorA = anchor.toLocalPoint(Qt.point(mouseX, mouseY))
         }
 
         onReleased: {

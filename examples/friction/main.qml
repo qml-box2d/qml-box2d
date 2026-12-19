@@ -11,10 +11,10 @@ Rectangle {
 
     Component {
         id: frictionJoint
-        FrictionJoint {
+        MotorJoint {
             bodyA: anchor.body
-            maxForce: 0.5
-            maxTorque: 0.5
+            maxVelocityForce: 0.5
+            maxVelocityTorque: 0.5
             localAnchorA: Qt.point(10, 10)
             localAnchorB: Qt.point(10, 10)
         }
