@@ -10,6 +10,27 @@ Rectangle {
     height: 600
 
     property bool crazy: false
+    property int broken: 0
+    property alias breakable: breaking.checked
+
+    property Item controls: DemoPanel {
+        description: "Drop balls on the welded branches. Lower either limit to break weaker joints."
+        DemoButton {
+            width: parent.width
+            text: "Flexible branches"
+            checked: screen.crazy
+            onClicked: screen.crazy = !screen.crazy
+        }
+        DemoButton {
+            id: breaking
+            width: parent.width
+            text: "Breakable welds"
+            checkable: true
+        }
+        ParameterSlider { id: force; label: "Force limit"; enabled: breaking.checked; to: 30; value: 6; stepSize: 0.1; decimals: 1; unit: " N" }
+        ParameterSlider { id: torque; label: "Torque limit"; enabled: breaking.checked; to: 10; value: 2; stepSize: 0.1; decimals: 1; unit: " Nm" }
+        Text { text: "Broken welds  " + screen.broken; color: "#183650"; font.pixelSize: 14 }
+    }
     readonly property int wallMeasure: 40 
     readonly property int ballDiameter: 20
     readonly property int middlePosX: screen.width / 2
@@ -74,6 +95,13 @@ Rectangle {
         WeldJoint {
             angularHertz: screen.crazy ? 15 : 0
             angularDampingRatio: 0.5
+            forceThreshold: screen.breakable ? force.value : 1e30
+            torqueThreshold: screen.breakable ? torque.value : 1e30
+            onThresholdExceeded: {
+                bodyB = null
+                screen.broken++
+                destroy()
+            }
         }
     }
 
@@ -193,25 +221,6 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             color: "black"
-        }
-    }
-
-    Rectangle {
-        id: crazyButton
-        x: 180
-        y: 50
-        width: 70
-        height: 30
-        Text {
-            text: "Go crazy"
-            anchors.centerIn: parent
-        }
-        color: screen.crazy ? "#999" : "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: screen.crazy = !screen.crazy
         }
     }
 
