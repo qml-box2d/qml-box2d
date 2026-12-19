@@ -49,20 +49,20 @@ public:
 
     void draw(Box2DDebugDraw::DebugFlags flags);
 
-    void DrawPolygon(b2Transform xf, const b2Vec2 *vertices, int vertexCount,
+    void DrawPolygon(b2WorldTransform xf, const b2Vec2 *vertices, int vertexCount,
                      b2HexColor color);
-    void DrawSolidPolygon(b2Transform xf, const b2Vec2 *vertices, int vertexCount,
+    void DrawSolidPolygon(b2WorldTransform xf, const b2Vec2 *vertices, int vertexCount,
                           b2HexColor color);
-    void DrawRoundedPolygon(b2Transform xf, const b2Vec2 *vertices, int count,
+    void DrawRoundedPolygon(b2WorldTransform xf, const b2Vec2 *vertices, int count,
                             float radius, b2HexColor color);
-    void DrawCircle(const b2Vec2 &center, float radius,
+    void DrawCircle(const b2Pos &center, float radius,
                     b2HexColor color);
-    void DrawSolidCircle(const b2Vec2 &center, float radius,
+    void DrawSolidCircle(const b2Pos &center, float radius,
                          const b2Vec2 &axis, b2HexColor color);
-    void DrawSegment(const b2Vec2 &p1, const b2Vec2 &p2,
+    void DrawSegment(const b2Pos &p1, const b2Pos &p2,
                      b2HexColor color);
-    void DrawTransform(const b2Transform &xf);
-    void DrawPoint(const b2Vec2 &p, float size, b2HexColor color);
+    void DrawTransform(const b2WorldTransform &xf);
+    void DrawPoint(const b2Pos &p, float size, b2HexColor color);
 
     void setAxisScale(qreal axisScale);
 
@@ -99,11 +99,11 @@ void DebugDraw::draw(Box2DDebugDraw::DebugFlags flags)
     draw.drawIslands = flags.testFlag(Box2DDebugDraw::Islands);
     draw.drawMass = flags.testFlag(Box2DDebugDraw::CenterOfMass);
 
-    draw.DrawPolygonFcn = [](b2Transform xf, const b2Vec2 *vertices, int count,
+    draw.DrawPolygonFcn = [](b2WorldTransform xf, const b2Vec2 *vertices, int count,
                              b2HexColor color, void *ctx) {
         static_cast<DebugDraw *>(ctx)->DrawPolygon(xf, vertices, count, color);
     };
-    draw.DrawSolidPolygonFcn = [](b2Transform xf, const b2Vec2 *vertices, int count,
+    draw.DrawSolidPolygonFcn = [](b2WorldTransform xf, const b2Vec2 *vertices, int count,
                                   float radius, b2HexColor color, void *ctx) {
         auto *draw = static_cast<DebugDraw *>(ctx);
         if (radius > 0)
@@ -111,35 +111,35 @@ void DebugDraw::draw(Box2DDebugDraw::DebugFlags flags)
         else
             draw->DrawSolidPolygon(xf, vertices, count, color);
     };
-    draw.DrawCircleFcn = [](b2Vec2 center, float radius, b2HexColor color, void *ctx) {
+    draw.DrawCircleFcn = [](b2Pos center, float radius, b2HexColor color, void *ctx) {
         static_cast<DebugDraw *>(ctx)->DrawCircle(center, radius, color);
     };
-    draw.DrawSolidCircleFcn = [](b2Transform xf, b2Vec2 center, float radius,
+    draw.DrawSolidCircleFcn = [](b2WorldTransform xf, b2Vec2 center, float radius,
                                  b2HexColor color, void *ctx) {
-        static_cast<DebugDraw *>(ctx)->DrawSolidCircle(b2TransformPoint(xf, center), radius,
+        static_cast<DebugDraw *>(ctx)->DrawSolidCircle(b2TransformWorldPoint(xf, center), radius,
                                                       b2Rot_GetXAxis(xf.q), color);
     };
-    draw.DrawSolidCapsuleFcn = [](b2Vec2 a, b2Vec2 b, float radius, b2HexColor color, void *ctx) {
-        const b2Vec2 ends[] = {a, b};
-        static_cast<DebugDraw *>(ctx)->DrawRoundedPolygon(b2Transform_identity, ends, 2, radius, color);
+    draw.DrawSolidCapsuleFcn = [](b2Pos a, b2Pos b, float radius, b2HexColor color, void *ctx) {
+        const b2Vec2 ends[] = {b2Vec2_zero, b2SubPos(b, a)};
+        static_cast<DebugDraw *>(ctx)->DrawRoundedPolygon({a, b2Rot_identity}, ends, 2, radius, color);
     };
-    draw.DrawLineFcn = [](b2Vec2 a, b2Vec2 b, b2HexColor color, void *ctx) {
+    draw.DrawLineFcn = [](b2Pos a, b2Pos b, b2HexColor color, void *ctx) {
         auto *renderer = static_cast<DebugDraw *>(ctx);
         renderer->DrawSegment(a, b, color);
         renderer->DrawPoint(a, 4, color);
         renderer->DrawPoint(b, 4, color);
     };
-    draw.DrawPointFcn = [](b2Vec2 p, float size, b2HexColor color, void *ctx) {
+    draw.DrawPointFcn = [](b2Pos p, float size, b2HexColor color, void *ctx) {
         static_cast<DebugDraw *>(ctx)->DrawPoint(p, size, color);
     };
-    draw.DrawTransformFcn = [](b2Transform xf, void *ctx) {
+    draw.DrawTransformFcn = [](b2WorldTransform xf, void *ctx) {
         static_cast<DebugDraw *>(ctx)->DrawTransform(xf);
     };
     draw.DrawBoundsFcn = [](b2AABB bounds, b2HexColor color, void *ctx) {
         const auto a = bounds.lowerBound;
         const auto b = bounds.upperBound;
         const b2Vec2 corners[] = {a, {a.x, b.y}, b, {b.x, a.y}};
-        static_cast<DebugDraw *>(ctx)->DrawPolygon(b2Transform_identity, corners, 4, color);
+        static_cast<DebugDraw *>(ctx)->DrawPolygon(b2WorldTransform_identity, corners, 4, color);
     };
     b2World_Draw(mWorld.world(), &draw);
 }
@@ -167,7 +167,7 @@ QSGNode *DebugDraw::createNode(QSGGeometry *geometry, const QColor &color, QSGNo
     return node;
 }
 
-void DebugDraw::DrawPolygon(b2Transform xf, const b2Vec2 *vertices,
+void DebugDraw::DrawPolygon(b2WorldTransform xf, const b2Vec2 *vertices,
                             int vertexCount,
                             b2HexColor color)
 {
@@ -181,7 +181,7 @@ void DebugDraw::DrawPolygon(b2Transform xf, const b2Vec2 *vertices,
 
     QSGGeometry::Point2D *points = geometry->vertexDataAsPoint2D();
     for (int i = 0; i < vertexCount; ++i) {
-        QPointF point = mWorld.toPixels(b2TransformPoint(xf, vertices[i]));
+        QPointF point = mWorld.toPixels(b2TransformWorldPoint(xf, vertices[i]));
         points[i].set(point.x(), point.y());
     }
     points[vertexCount] = points[0];
@@ -189,7 +189,7 @@ void DebugDraw::DrawPolygon(b2Transform xf, const b2Vec2 *vertices,
     createNode(geometry, toQColor(color));
 }
 
-void DebugDraw::DrawSolidPolygon(b2Transform xf, const b2Vec2 *vertices,
+void DebugDraw::DrawSolidPolygon(b2WorldTransform xf, const b2Vec2 *vertices,
                                  int vertexCount,
                                  b2HexColor color)
 {
@@ -201,12 +201,12 @@ void DebugDraw::DrawSolidPolygon(b2Transform xf, const b2Vec2 *vertices,
     geometry->setDrawingMode(QSGGeometry::DrawTriangles);
     geometry->setLineWidth(LINE_WIDTH);
 
-    const QPointF origin = mWorld.toPixels(b2TransformPoint(xf, vertices[0]));
+    const QPointF origin = mWorld.toPixels(b2TransformWorldPoint(xf, vertices[0]));
 
     QSGGeometry::Point2D *points = geometry->vertexDataAsPoint2D();
-    QPointF prev = mWorld.toPixels(b2TransformPoint(xf, vertices[1]));
+    QPointF prev = mWorld.toPixels(b2TransformWorldPoint(xf, vertices[1]));
     for (int i = 2; i < vertexCount; ++i) {
-        const QPointF cur = mWorld.toPixels(b2TransformPoint(xf, vertices[i]));
+        const QPointF cur = mWorld.toPixels(b2TransformWorldPoint(xf, vertices[i]));
 
         const int triangleStart = (i - 2) * 3;
         points[triangleStart].set(origin.x(), origin.y());
@@ -218,7 +218,7 @@ void DebugDraw::DrawSolidPolygon(b2Transform xf, const b2Vec2 *vertices,
     createNode(geometry, toQColor(color));
 }
 
-void DebugDraw::DrawRoundedPolygon(b2Transform xf, const b2Vec2 *vertices, int count,
+void DebugDraw::DrawRoundedPolygon(b2WorldTransform xf, const b2Vec2 *vertices, int count,
                                    float radius, b2HexColor color)
 {
     // Trace an arc between adjacent outward normals. A capsule has two semicircles.
@@ -238,7 +238,7 @@ void DebugDraw::DrawRoundedPolygon(b2Transform xf, const b2Vec2 *vertices, int c
     DrawSolidPolygon(xf, outline.data(), outline.size(), color);
 }
 
-void DebugDraw::DrawCircle(const b2Vec2 &center,
+void DebugDraw::DrawCircle(const b2Pos &center,
                            float radius,
                            b2HexColor color)
 {
@@ -261,7 +261,7 @@ void DebugDraw::DrawCircle(const b2Vec2 &center,
     createNode(geometry, toQColor(color));
 }
 
-void DebugDraw::DrawSolidCircle(const b2Vec2 &center, float radius,
+void DebugDraw::DrawSolidCircle(const b2Pos &center, float radius,
                                 const b2Vec2 &axis, b2HexColor color)
 {
     // We'd use QSGGeometry::DrawTriangleFan, but it's not supported in Qt 6
@@ -304,8 +304,8 @@ void DebugDraw::DrawSolidCircle(const b2Vec2 &center, float radius,
     createNode(axisGeometry, qRgb(200, 64, 0), node);
 }
 
-void DebugDraw::DrawSegment(const b2Vec2 &p1,
-                            const b2Vec2 &p2,
+void DebugDraw::DrawSegment(const b2Pos &p1,
+                            const b2Pos &p2,
                             b2HexColor color)
 {
     QPointF p1InPixels = mWorld.toPixels(p1);
@@ -321,7 +321,7 @@ void DebugDraw::DrawSegment(const b2Vec2 &p1,
     createNode(geometry, toQColor(color));
 }
 
-void DebugDraw::DrawTransform(const b2Transform &xf)
+void DebugDraw::DrawTransform(const b2WorldTransform &xf)
 {
     QPointF p1 = mWorld.toPixels(xf.p);
     QPointF p2 = mWorld.toPixels(b2Rot_GetXAxis(xf.q));
@@ -348,7 +348,7 @@ void DebugDraw::DrawTransform(const b2Transform &xf)
     createNode(geometryY, Qt::yellow);
 }
 
-void DebugDraw::DrawPoint(const b2Vec2 &p, float size, b2HexColor color)
+void DebugDraw::DrawPoint(const b2Pos &p, float size, b2HexColor color)
 {
     // Box2D supplies the point size in pixels. Line width doesn't size points.
     QRectF rect(0, 0, size, size);

@@ -130,7 +130,7 @@ void Box2DFixture::applyWind(QPointF wind, float drag, float lift, bool wake)
 bool Box2DFixture::contains(QPointF point) const
 {
     for (auto shape : mShapes) {
-        if (b2Shape_TestPoint(shape, mBody->world()->toMeters(point)))
+        if (b2Shape_TestPoint(shape, mBody->world()->toPosition(point)))
             return true;
     }
     return false;
@@ -142,7 +142,7 @@ QPointF Box2DFixture::closestPoint(QPointF point) const
     qreal minimum = std::numeric_limits<qreal>::max();
     for (auto shape : mShapes) {
         auto *world = mBody->world();
-        const auto candidate = world->toPixels(b2Shape_GetClosestPoint(shape, world->toMeters(point)));
+        const auto candidate = world->toPixels(b2Shape_GetClosestPoint(shape, world->toPosition(point)));
         const auto delta = candidate - point;
         const auto distance = QPointF::dotProduct(delta, delta);
         if (distance < minimum) {

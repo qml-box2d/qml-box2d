@@ -496,16 +496,16 @@ b2ShapeProxy makeProxy(const Box2DWorld &world, const QVariantList &points, floa
 void Box2DWorld::rayCast(Box2DRayCast *rayCast, const QPointF &point1, const QPointF &point2)
 {
     if (B2_IS_NON_NULL(mWorld) && rayCast && point1 != point2
-        && b2IsValidVec2(toMeters(point1)) && b2IsValidVec2(toMeters(point2 - point1))) {
-        rayCast->cast(*this, toMeters(point1), toMeters(point2 - point1), queryFilter(rayCast->filter));
+        && b2IsValidPos(toPosition(point1)) && b2IsValidVec2(toMeters(point2 - point1))) {
+        rayCast->cast(*this, toPosition(point1), toMeters(point2 - point1), queryFilter(rayCast->filter));
     }
 }
 
 QVariantMap Box2DWorld::rayCastClosest(QPointF from, QPointF to, QVariantMap filter) const
 {
-    if (B2_IS_NULL(mWorld) || from == to || !b2IsValidVec2(toMeters(from)) || !b2IsValidVec2(toMeters(to - from)))
+    if (B2_IS_NULL(mWorld) || from == to || !b2IsValidPos(toPosition(from)) || !b2IsValidVec2(toMeters(to - from)))
         return {};
-    const auto hit = b2World_CastRayClosest(mWorld, toMeters(from), toMeters(to - from), queryFilter(filter));
+    const auto hit = b2World_CastRayClosest(mWorld, toPosition(from), toMeters(to - from), queryFilter(filter));
     if (!hit.hit)
         return {};
     return {
@@ -520,20 +520,22 @@ void Box2DWorld::shapeCast(Box2DRayCast *cast, QPointF from, QPointF to,
                            const QVariantList &points, float radius)
 {
     if (B2_IS_NULL(mWorld) || !cast || from == to
-        || !b2IsValidVec2(toMeters(from)) || !b2IsValidVec2(toMeters(to - from)))
+        || !b2IsValidPos(toPosition(from)) || !b2IsValidVec2(toMeters(to - from)))
         return;
     const auto proxy = makeProxy(*this, points, radius);
     if (proxy.count > 0)
-        cast->cast(*this, toMeters(from), toMeters(to - from), queryFilter(cast->filter), &proxy);
+        cast->cast(*this, toPosition(from), toMeters(to - from), queryFilter(cast->filter), &proxy);
 }
 
 QList<Box2DFixture *> Box2DWorld::overlapAABB(QRectF bounds, QVariantMap filter) const
 {
     QList<Box2DFixture *> result;
     bounds = bounds.normalized();
-    const b2AABB box = {toMeters(bounds.bottomLeft()), toMeters(bounds.topRight())};
-    if (B2_IS_NON_NULL(mWorld) && b2IsValidAABB(box))
-        b2World_OverlapAABB(mWorld, b2Pos_zero, box, queryFilter(filter), collectFixture, &result);
+    const auto origin = toPosition(bounds.center());
+    const b2AABB box = {toMeters(bounds.bottomLeft() - bounds.center()),
+                        toMeters(bounds.topRight() - bounds.center())};
+    if (B2_IS_NON_NULL(mWorld) && b2IsValidPos(origin) && b2IsValidAABB(box))
+        b2World_OverlapAABB(mWorld, origin, box, queryFilter(filter), collectFixture, &result);
     return result;
 }
 
@@ -542,19 +544,19 @@ QList<Box2DFixture *> Box2DWorld::overlapShape(QPointF origin, const QVariantLis
 {
     QList<Box2DFixture *> result;
     const auto proxy = makeProxy(*this, points, radius);
-    if (B2_IS_NON_NULL(mWorld) && proxy.count > 0 && b2IsValidVec2(toMeters(origin)))
-        b2World_OverlapShape(mWorld, toMeters(origin), &proxy, queryFilter(filter), collectFixture, &result);
+    if (B2_IS_NON_NULL(mWorld) && proxy.count > 0 && b2IsValidPos(toPosition(origin)))
+        b2World_OverlapShape(mWorld, toPosition(origin), &proxy, queryFilter(filter), collectFixture, &result);
     return result;
 }
 
 void Box2DWorld::explode(QPointF position, float radius, float impulsePerLength,
                          float falloff, QVariantMap filter)
 {
-    if (B2_IS_NULL(mWorld) || !b2IsValidVec2(toMeters(position)) || !qIsFinite(radius) || radius < 0
+    if (B2_IS_NULL(mWorld) || !b2IsValidPos(toPosition(position)) || !qIsFinite(radius) || radius < 0
         || !qIsFinite(impulsePerLength) || !qIsFinite(falloff) || falloff < 0)
         return;
     auto def = b2DefaultExplosionDef();
-    def.position = toMeters(position);
+    def.position = toPosition(position);
     def.maskBits = queryFilter(filter).maskBits;
     def.radius = toMeters(radius);
     def.impulsePerLength = impulsePerLength;

@@ -122,7 +122,7 @@ float Box2DWheelJoint::getJointTranslation() const
     const auto a = b2Joint_GetLocalFrameA(joint());
     const auto b = b2Joint_GetLocalFrameB(joint());
     const auto axis = b2Body_GetWorldVector(bodyA()->body(), b2Rot_GetXAxis(a.q));
-    const auto separation = b2Sub(b2Body_GetWorldPoint(bodyB()->body(), b.p),
+    const auto separation = b2SubPos(b2Body_GetWorldPoint(bodyB()->body(), b.p),
                                   b2Body_GetWorldPoint(bodyA()->body(), a.p));
     return world()->toPixels(b2Dot(axis, separation));
 }

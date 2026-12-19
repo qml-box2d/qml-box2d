@@ -145,6 +145,7 @@ class Box2DWorld : public QObject, public QQmlParserStatus
     Q_OBJECT
     QML_NAMED_ELEMENT(World)
 
+    Q_PROPERTY(bool doublePrecision READ doublePrecision CONSTANT)
     Q_PROPERTY(bool running READ isRunning WRITE setRunning NOTIFY runningChanged)
     Q_PROPERTY(float timeStep READ timeStep WRITE setTimeStep NOTIFY timeStepChanged)
     Q_PROPERTY(int subStepCount READ subStepCount WRITE setSubStepCount NOTIFY subStepCountChanged)
@@ -173,6 +174,7 @@ public:
     explicit Box2DWorld(QObject *parent = nullptr);
     ~Box2DWorld() override;
 
+    bool doublePrecision() const { return sizeof(b2Pos) > sizeof(b2Vec2); }
     float timeStep() const;
     void setTimeStep(float timeStep);
 
@@ -202,6 +204,10 @@ public:
 
     QPointF toPixels(const b2Vec2 &vec) const;
     b2Vec2 toMeters(const QPointF &point) const;
+    b2Pos toPosition(const QPointF &point) const;
+#ifdef BOX2D_DOUBLE_PRECISION
+    QPointF toPixels(const b2Pos &position) const;
+#endif
 
     void classBegin() override;
     void componentComplete() override;
@@ -380,6 +386,21 @@ inline b2Vec2 Box2DWorld::toMeters(const QPointF &point) const
 {
     return {float(point.x()) * metersPerPixel(), float(point.y()) * metersPerPixelY()};
 }
+
+// Keep absolute coordinates in the precision selected by the Box2D build.
+// Local offsets, dimensions and velocities always use b2Vec2.
+inline b2Pos Box2DWorld::toPosition(const QPointF &point) const
+{
+    using Scalar = decltype(b2Pos::x);
+    return {Scalar(point.x() / pixelsPerMeter()), Scalar(-point.y() / pixelsPerMeter())};
+}
+
+#ifdef BOX2D_DOUBLE_PRECISION
+inline QPointF Box2DWorld::toPixels(const b2Pos &position) const
+{
+    return QPointF(position.x * pixelsPerMeter(), -position.y * pixelsPerMeter());
+}
+#endif
 
 /**
  * Inverts the y-axis as required for forces and velocities.

@@ -124,7 +124,7 @@ public:
 
     QQmlListProperty<Box2DFixture> fixtures();
 
-    void synchronize(b2Transform transform);
+    void synchronize(b2WorldTransform transform);
     void nullifyBody();
 
     Q_INVOKABLE void applyForce(const QPointF &force, const QPointF &point);

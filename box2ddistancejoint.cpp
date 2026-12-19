@@ -210,7 +210,7 @@ b2JointId Box2DDistanceJoint::createJoint()
     if (mDefaultLength) {
         const auto a = b2Body_GetWorldPoint(def.base.bodyIdA, def.base.localFrameA.p);
         const auto b = b2Body_GetWorldPoint(def.base.bodyIdB, def.base.localFrameB.p);
-        mLength = world()->toPixels(b2Distance(a, b));
+        mLength = world()->toPixels(b2Length(b2SubPos(a, b)));
     }
     configureLength(def);
     def.lowerSpringForce = qMin(mLowerSpringForce, mUpperSpringForce);

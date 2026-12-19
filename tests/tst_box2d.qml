@@ -344,6 +344,18 @@ Item {
             comparePoint(scene.body.toWorldPoint(Qt.point(0, 0)), Qt.point(115, 40), 0.01)
         }
 
+        function test_positionPrecision() {
+            const scene = createTemporaryObject(queryScene, root)
+            const x = scene.world.doublePrecision ? 1000000000.25 : 1000.25
+            scene.item.x = x
+            scene.world.step()
+            comparePoint(scene.body.getWorldCenter(), Qt.point(x + 10, 60), 0.001)
+            verify(scene.box.contains(Qt.point(x + 1, 60)))
+            verify(!scene.box.contains(Qt.point(x - 1, 60)))
+            const hit = scene.world.rayCastClosest(Qt.point(x - 10, 60), Qt.point(x + 10, 60))
+            comparePoint(hit.point, Qt.point(x, 60), 0.01)
+        }
+
         function test_coordinates() {
             const scene = createTemporaryObject(queryScene, root)
             for (const scale of [32, 50]) {

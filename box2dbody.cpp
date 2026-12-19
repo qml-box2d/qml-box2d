@@ -216,7 +216,7 @@ void Box2DBody::setTargetTransform(QPointF position, float angle, float timeStep
 {
     if (B2_IS_NULL(mBody) || !qIsFinite(angle) || !qIsFinite(timeStep) || timeStep <= 0)
         return;
-    const b2WorldTransform target = {mWorld->toMeters(position), b2MakeRot(toRadians(angle))};
+    const b2WorldTransform target = {mWorld->toPosition(position), b2MakeRot(toRadians(angle))};
     if (b2IsValidWorldTransform(target))
         b2Body_SetTargetTransform(mBody, target, timeStep, wake);
 }
@@ -415,7 +415,7 @@ void Box2DBody::createBody()
 
     if (mTarget) {
         mBodyDef.rotation = b2MakeRot(toRadians(mTarget->rotation()));
-        mBodyDef.position = mWorld->toMeters(
+        mBodyDef.position = mWorld->toPosition(
                     mTarget->transformOrigin() == QQuickItem::TopLeft ?
                         mTarget->position() :
                         mTarget->position() + originOffset());
@@ -436,7 +436,7 @@ void Box2DBody::createBody()
 /**
  * Synchronizes the state of this body with the internal Box2D state.
  */
-void Box2DBody::synchronize(b2Transform transform)
+void Box2DBody::synchronize(b2WorldTransform transform)
 {
     // A previous move handler may already have teleported this item.
     if (transformDirty())
@@ -524,7 +524,7 @@ void Box2DBody::updateTransform()
     Q_ASSERT(mTransformDirty);
 
     mBodyDef.rotation = b2MakeRot(toRadians(mTarget->rotation()));
-    mBodyDef.position = mWorld->toMeters(
+    mBodyDef.position = mWorld->toPosition(
                 mTarget->transformOrigin() == QQuickItem::TopLeft ?
                     mTarget->position() :
                     mTarget->position() + originOffset());
@@ -537,7 +537,7 @@ void Box2DBody::applyLinearImpulse(const QPointF &impulse,
                                    const QPointF &point)
 {
     if (B2_IS_NON_NULL(mBody))
-        b2Body_ApplyLinearImpulse(mBody, invertY(impulse), mWorld->toMeters(point), true);
+        b2Body_ApplyLinearImpulse(mBody, invertY(impulse), mWorld->toPosition(point), true);
 }
 
 void Box2DBody::applyAngularImpulse(qreal impulse)
@@ -569,7 +569,7 @@ QPointF Box2DBody::getLocalCenter() const
 void Box2DBody::applyForce(const QPointF &force, const QPointF &point)
 {
     if (B2_IS_NON_NULL(mBody))
-        b2Body_ApplyForce(mBody, invertY(force), mWorld->toMeters(point), true);
+        b2Body_ApplyForce(mBody, invertY(force), mWorld->toPosition(point), true);
 }
 
 void Box2DBody::applyForceToCenter(const QPointF &force)
@@ -611,7 +611,7 @@ QPointF Box2DBody::toWorldVector(const QPointF &localVector) const
 QPointF Box2DBody::toLocalPoint(const QPointF &worldPoint) const
 {
     if (B2_IS_NON_NULL(mBody))
-        return mWorld->toPixels(b2Body_GetLocalPoint(mBody, mWorld->toMeters(worldPoint)));
+        return mWorld->toPixels(b2Body_GetLocalPoint(mBody, mWorld->toPosition(worldPoint)));
     return QPointF();
 }
 
@@ -625,7 +625,7 @@ QPointF Box2DBody::toLocalVector(const QPointF &worldVector) const
 QPointF Box2DBody::getLinearVelocityFromWorldPoint(const QPointF &point) const
 {
     if (B2_IS_NON_NULL(mBody))
-        return invertY(b2Body_GetWorldPointVelocity(mBody, mWorld->toMeters(point)));
+        return invertY(b2Body_GetWorldPointVelocity(mBody, mWorld->toPosition(point)));
     return QPointF();
 }
 
