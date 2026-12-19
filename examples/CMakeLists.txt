@@ -120,14 +120,10 @@ add_executable(box2qml-examples
     wheel/main.qml
 )
 
-target_include_directories(box2qml-examples PUBLIC ..)
+target_link_libraries(box2qml-examples PRIVATE Qt6::Quick Qt6::Widgets)
 
-target_link_libraries(box2qml-examples
-PRIVATE
-    Qt6::Core
-    Qt6::Quick
-    Qt6::Widgets
-    Qt6::Qml
-PUBLIC
-    qmlbox2d
-)
+if(BUILD_SHARED_LIBS)
+    add_dependencies(box2qml-examples qmlbox2d)
+else()
+    target_link_libraries(box2qml-examples PRIVATE qmlbox2d)
+endif()

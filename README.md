@@ -73,8 +73,7 @@ The qml-box2d plugin can be linked statically to run on both iOS and Android.
 ### Using Qt Creator
 
 Select the `box2qml-examples` run target in a Qt 6.5 or newer kit.
-The launcher registers the plugin directly, so you can run it without
-installing the plugin first.
+The launcher finds the plugin in the build tree. No installation is needed.
 
 ### Example Screenshots
 

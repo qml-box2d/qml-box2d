@@ -28,19 +28,11 @@
 
 #include <QQmlEngineExtensionPlugin>
 
-/**
- * A plugin that exposes Box2D to QML in the form of declarative items.
- */
-class Q_DECL_EXPORT Box2DPlugin : public QQmlEngineExtensionPlugin
+// Qbs builds the plugin from this header. CMake generates its own class.
+class Box2DPlugin : public QQmlEngineExtensionPlugin
 {
     Q_OBJECT
-
-#if !defined(STATIC_PLUGIN_BOX2D)
     Q_PLUGIN_METADATA(IID QQmlEngineExtensionInterface_iid)
-#endif
-
-public:
-    explicit Box2DPlugin(QObject *parent = nullptr);
 };
 
 #endif // BOX2DPLUGIN_H

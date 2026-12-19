@@ -19,21 +19,23 @@ Project {
 
     DynamicLibrary {
         name: "box2d_lib"
+        targetName: "qmlbox2d"
+        install: true
+        installDir: "bin/plugins/Box2D"
         files: ["*.h", "*.cpp"]
         Depends { name: "cpp" }
         Depends { name: "box2d" }
         Depends { name: "Qt"; versionAtLeast: "6.5"; submodules: ["core", "qml", "quick"]; }
         Qt.qml.importName: "Box2D"
         Qt.qml.importVersion: "2.0"
+        Qt.qml.typesInstallDir: installDir
         Qt.qml.typesFileName: "qmlbox2d.qmltypes"
         cpp.includePaths: ["external/box2d/include", "."]
 
-        Group { qbs.install: true; fileTagsFilter: product.type;}
-
-        Export {
-            Depends { name: "cpp" }
-            cpp.includePaths: "."
+        Group {
+            files: ["qmldir"]
+            qbs.install: true
+            qbs.installDir: product.installDir
         }
     }
 }
-

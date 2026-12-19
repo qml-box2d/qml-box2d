@@ -12,11 +12,9 @@ Project {
 
         Depends { name: "cpp"; }
         Depends { name: "Qt"; versionAtLeast: "6.5"; submodules: ["core", "qml", "quick", "widgets"]; }
-        Depends { name: "box2d_lib"; }
+        Depends { name: "box2d_lib"; cpp.link: false }
 
-        cpp.rpaths: ["$ORIGIN"]
-
-        Group { qbs.install: true; fileTagsFilter: product.type; }
+        Group { qbs.install: true; qbs.installDir: "bin"; fileTagsFilter: product.type; }
     }
 }
 

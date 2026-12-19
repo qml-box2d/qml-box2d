@@ -72,8 +72,6 @@ set(QML_BOX2D_SOURCES
     box2dmotorjoint.h
     box2dmousejoint.cpp
     box2dmousejoint.h
-    box2dplugin.cpp
-    box2dplugin.h
     box2dprismaticjoint.cpp
     box2dprismaticjoint.h
     box2dpulleyjoint.cpp
@@ -88,7 +86,6 @@ set(QML_BOX2D_SOURCES
     box2dwheeljoint.h
     box2dworld.cpp
     box2dworld.h
-    qmldir
 )
 
 add_library(${QML_BOX2D_LIBRARY_NAME} ${QML_PLUGIN_LINK_TYPE}
@@ -139,7 +136,7 @@ qt_add_qml_module(${QML_BOX2D_LIBRARY_NAME}
     VERSION 2.0
     PLUGIN_TARGET ${QML_BOX2D_LIBRARY_NAME}
     OUTPUT_DIRECTORY "${PLUGIN_DEST_DIR}"
-    NO_GENERATE_PLUGIN_SOURCE
+    CLASS_NAME Box2DPlugin
 )
 
 if(USE_SYSTEM_BOX2D)
