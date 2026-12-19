@@ -1,6 +1,5 @@
 import QtQuick
 import Box2D 3.0
-import QtQuick.Controls
 import "../shared"
 
 Rectangle {
@@ -19,6 +18,7 @@ Rectangle {
 
             fixtures: Circle {
                 property bool isBall: true
+                categories: Fixture.Category2
                 radius: 10
                 density: 0.5
                 friction: 1
@@ -36,13 +36,38 @@ Rectangle {
         }
     }
 
+    property int mode: 0
+    readonly property real halfLength: mode === 2 ? 28 : 0
+    readonly property real castRadius: mode === 0 ? 0 : sizeSlider.value
+
+    property Item controls: DemoPanel {
+        description: "The bucket follows balls detected in the sweep. The tinted area shows the whole path and the dot marks contact."
+        Repeater {
+            model: ["Ray", "Circle", "Capsule"]
+            DemoButton {
+                required property int index
+                required property string modelData
+                text: modelData
+                width: parent.width
+                checked: scene.mode === index
+                onClicked: scene.mode = index
+            }
+        }
+        ParameterSlider { id: fractionSlider; label: "Range"; from: 50; to: 670; value: 640; unit: " px" }
+        ParameterSlider { id: sizeSlider; label: "Radius"; enabled: scene.mode > 0; from: 4; to: 28; value: 15; unit: " px" }
+    }
+
     World {
         id: physicsWorld
-
-        onStepped:
-            physicsWorld.rayCast(sensorRay,
-                                 sensorRay.point1,
-                                 sensorRay.point2)
+        onStepped: {
+            if (scene.mode === 0) {
+                rayCast(sensorRay, sensorRay.point1, sensorRay.point2)
+            } else {
+                const points = scene.mode === 1 ? [Qt.point(0, 0)]
+                    : [Qt.point(0, -scene.halfLength), Qt.point(0, scene.halfLength)]
+                shapeCast(sensorRay, sensorRay.point1, sensorRay.point2, points, scene.castRadius)
+            }
+        }
     }
 
     Item {
@@ -107,14 +132,15 @@ Rectangle {
 
         RayCast {
             id: sensorRay
-            property point point1: Qt.point(40, 200)
-            property point point2: Qt.point(fractionSlider.value * 10, 200)
+            filter: ({ maskBits: Fixture.Category2 })
+            property point point1: Qt.point(70, 200)
+            property point point2: Qt.point(70 + fractionSlider.value, 200)
             onFixtureReported: ( fixture, point, normal, fraction ) => {
                 if (fixture.isBall) {
                     intersectionPoint.x = point.x - 5;
                     intersectionPoint.y = point.y - 5;
                     intersectionPoint.opacity = 1;
-                    pointHideAnimation.running = true;
+                    pointHideAnimation.restart()
                     bucketAnimation.to = point.x - 15;
                     bucketAnimation.running = true;
                 }
@@ -122,12 +148,25 @@ Rectangle {
         }
 
         Rectangle {
-            x: 40
-            y: 200
-            width: 10 * fractionSlider.value
-            height: 1
-            color: "aqua"
-            opacity: 1
+            x: sensorRay.point1.x - scene.castRadius
+            y: sensorRay.point1.y - height / 2
+            width: fractionSlider.value + 2 * scene.castRadius
+            height: Math.max(2, 2 * (scene.halfLength + scene.castRadius))
+            radius: scene.castRadius
+            color: "#3319b3a0"
+            border.color: "#118478"
+            Repeater {
+                model: scene.mode === 0 ? 0 : 2
+                Rectangle {
+                    required property int index
+                    x: index * fractionSlider.value
+                    height: parent.height
+                    width: 2 * scene.castRadius
+                    radius: scene.castRadius
+                    color: "#5519b3a0"
+                    border.color: "#118478"
+                }
+            }
         }
 
         PhysicsItem {
@@ -189,17 +228,6 @@ Rectangle {
             opacity: 0.7
             visible: false
         }
-    }
-
-    Slider {
-        id: fractionSlider
-        x: 180
-        y: 10
-        width: 200
-        height: 30
-        from: 1
-        to: 70
-        value: 70
     }
 
     Rectangle {
