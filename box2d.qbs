@@ -33,7 +33,7 @@ Project {
         cpp.includePaths: ["external/box2d/include", "."]
 
         Group {
-            files: ["qmldir"]
+            files: ["qbs/qmldir"]
             qbs.install: true
             qbs.installDir: product.installDir
         }

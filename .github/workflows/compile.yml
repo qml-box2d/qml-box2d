@@ -75,6 +75,17 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
+      - name: Lint the launcher, shared bodies and tests
+        if: runner.os == 'Linux'
+        run: |
+          # Qt 6.5 fails on warnings by default. Later versions need a limit.
+          args=()
+          if [[ "${{ matrix.qt }}" != 6.5.* ]]; then
+            args+=(--max-warnings 0)
+          fi
+          "$QT_ROOT_DIR/bin/qmllint" "${args[@]}" -I build/bin/plugins \
+            examples/ui.qml examples/shared/*Body.qml tests/*.qml
+
       - name: Test
         if: runner.os == 'Linux'
         run: |

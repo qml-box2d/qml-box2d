@@ -87,15 +87,15 @@ Item {
         id: worldScene
         Item {
             id: sceneRoot
-            property alias body: body
+            property alias body: movingBody
             property alias second: second
-            property World observedWorld: body.world
+            property World observedWorld: movingBody.world
             property int changes: 0
 
             World { id: first; running: false }
             World { id: second; running: false }
             Body {
-                id: body
+                id: movingBody
                 world: first
                 onWorldChanged: sceneRoot.changes++
             }
@@ -150,8 +150,8 @@ Item {
         function test_independentLifetimes() {
             const scene = createTemporaryObject(worldScene, root)
             const body = scene.body
-            const world = extraWorld.createObject(scene)
-            const box = extraBox.createObject(scene)
+            const world = extraWorld.createObject(scene) as World
+            const box = extraBox.createObject(scene) as Box
             const target = extraTarget.createObject(scene)
             body.world = world
             body.bodyType = Body.Dynamic
@@ -200,16 +200,16 @@ Item {
         }
 
         function test_edgeEndpoints() {
-            var scene = createTemporaryObject(edgeScene, root)
+            const scene = createTemporaryObject(edgeScene, root)
             verify(waitForRendering(scene))
-            var image = grabImage(scene)
+            const image = grabImage(scene)
             // Sample the center of each logical pixel in the captured image.
-            var scale = scene.Screen.devicePixelRatio
+            const scale = scene.Screen.devicePixelRatio
             function green(x, y) {
                 return image.green(Math.floor((x + 0.5) * scale),
                                    Math.floor((y + 0.5) * scale))
             }
-            for (var x of [20, 80]) {
+            for (const x of [20, 80]) {
                 // Both endpoints are four pixels wide, centered on the edge.
                 verify(green(x - 2, 38) > 200)
                 verify(green(x + 1, 41) > 200)
@@ -219,8 +219,8 @@ Item {
         }
 
         function test_distanceLimits() {
-            var scene = createTemporaryObject(distanceScene, root)
-            for (var i = 0; i < 120; ++i)
+            const scene = createTemporaryObject(distanceScene, root)
+            for (let i = 0; i < 120; ++i)
                 scene.world.step()
             fuzzyCompare(scene.box.y, 40, 0.1)
             scene.joint.maxLength = 25
@@ -233,92 +233,97 @@ Item {
         }
 
         function test_releaseRigidJoint() {
-            var scene = createTemporaryObject(distanceScene, root)
+            const scene = createTemporaryObject(distanceScene, root)
             scene.joint.minLength = 40
-            for (var i = 0; i < 120; ++i)
+            for (let i = 0; i < 120; ++i)
                 scene.world.step()
             fuzzyCompare(scene.box.y, 40, 0.1)
 
             scene.joint.maxLength = 80
-            for (i = 0; i < 120; ++i)
+            for (let i = 0; i < 120; ++i)
                 scene.world.step()
             fuzzyCompare(scene.box.y, 80, 0.1)
         }
 
         function test_disableDistanceSpring() {
-            var scene = createTemporaryObject(distanceScene, root)
+            const scene = createTemporaryObject(distanceScene, root)
             scene.joint.maxLength = 80
             scene.joint.length = 40
             scene.joint.stiffness = 500
             scene.joint.damping = 10
-            for (var i = 0; i < 120; ++i)
+            for (let i = 0; i < 120; ++i)
                 scene.world.step()
             fuzzyCompare(scene.box.y, 40, 0.1)
 
             scene.joint.stiffness = 0
-            for (i = 0; i < 120; ++i)
+            for (let i = 0; i < 120; ++i)
                 scene.world.step()
             fuzzyCompare(scene.box.y, 80, 0.1)
         }
 
         function test_wheel() {
-            var scene = createTemporaryObject(wheelScene, root)
+            const scene = createTemporaryObject(wheelScene, root)
             fuzzyCompare(scene.wheel.getJointSpeed(), -Math.PI / 2, 0.001)
-            var omega = 2 * Math.PI
+            const omega = 2 * Math.PI
             fuzzyCompare(scene.wheel.stiffness, 2 * omega * omega, 0.001)
             fuzzyCompare(scene.wheel.damping, 2 * omega, 0.001)
         }
 
+        function dynamicItems(scene) {
+            const items = []
+            for (const item of scene.children) {
+                if (item.bodyType === Body.Dynamic)
+                    items.push(item)
+            }
+            return items
+        }
+
         function test_wheelRamp() {
-            var component = Qt.createComponent("../examples/wheel/main.qml")
+            const component = Qt.createComponent("../examples/wheel/main.qml")
             compare(component.status, Component.Ready, component.errorString())
-            var scene = createTemporaryObject(component, root)
+            const scene = createTemporaryObject(component, root)
             // Start the car on the ground just left of the ramp.
-            var car
-            for (var i = 0; i < scene.children.length; ++i) {
-                var item = scene.children[i]
-                if (item.bodyType !== Body.Dynamic)
-                    continue
+            const parts = dynamicItems(scene)
+            for (const item of parts) {
                 item.x -= 310
                 item.y += 400
-                if (item.speed !== undefined)
-                    car = item
             }
+            const car = parts.find(item => item.speed !== undefined)
             verify(car !== undefined)
             car.world.running = false
             car.k = 1
             car.speed = 540
-            for (i = 0; i < 120; ++i)
+            for (let i = 0; i < 120; ++i)
                 car.world.step()
 
-            var center = car.body.getWorldCenter()
+            const center = car.body.getWorldCenter()
             verify(center.x > 540)
             // The slope rises 120 pixels over a horizontal run of 210.
             verify(center.y < 560 - (center.x - 460) * 120 / 210)
         }
 
         function test_dragRod() {
-            var component = Qt.createComponent("../examples/revoluteplotangle/Revolute.qml")
-            var scene = createTemporaryObject(component, root)
+            const component = Qt.createComponent("../examples/revoluteplotangle/Revolute.qml")
+            const scene = createTemporaryObject(component, root)
             mousePress(scene, 490, 150)
             verify(scene.pressedBody !== null)
-            var world = scene.pressedBody.world
+            const world = scene.pressedBody.world
             world.running = false
-            var start = scene.getJointAngle()
+            const start = scene.getJointAngle()
             mouseMove(scene, 400, 240)
-            for (var i = 0; i < 40; ++i)
+            for (let i = 0; i < 40; ++i)
                 world.step()
             mouseRelease(scene, 400, 240)
             verify(Math.abs(scene.getJointAngle() - start) > 30)
         }
 
         function test_tubeWall() {
-            var component = Qt.createComponent("../examples/contacts/main.qml")
-            var scene = createTemporaryObject(component, root)
-            var box = scene.createBox(710, 300)
+            const component = Qt.createComponent("../examples/contacts/main.qml")
+            const scene = createTemporaryObject(component, root)
+            const box = scene.createBox(710, 300)
             box.world.running = false
             box.linearVelocity = Qt.point(-5, 0)
-            for (var i = 0; i < 30; ++i)
+            for (let i = 0; i < 30; ++i)
                 box.world.step()
             // The box should hit the inner wall as it travels up the tube.
             verify(box.x >= 680)
@@ -327,24 +332,19 @@ Item {
         }
 
         function test_weld() {
-            var component = Qt.createComponent("../examples/weld/main.qml")
-            var scene = createTemporaryObject(component, root)
-            var links = []
-            for (var j = 0; j < scene.children.length; ++j) {
-                var item = scene.children[j]
-                if (item.bodyType === Body.Dynamic)
-                    links.push(item)
-            }
+            const component = Qt.createComponent("../examples/weld/main.qml")
+            const scene = createTemporaryObject(component, root)
+            const links = dynamicItems(scene)
             verify(links.length > 0)
-            var world = links[0].world
+            const world = links[0].world
             world.running = false
-            for (var i = 0; i < 240; ++i)
+            for (let i = 0; i < 240; ++i)
                 world.step()
             scene.crazy = true
-            for (i = 0; i < 600; ++i)
+            for (let i = 0; i < 600; ++i)
                 world.step()
             // Without impacts the branches should settle instead of spinning up.
-            for (var link of links)
+            for (const link of links)
                 verify(Math.abs(link.angularVelocity) < 360)
         }
     }

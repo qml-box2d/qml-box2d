@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
@@ -145,19 +147,25 @@ Window {
 
                 model: scenesList;
                 delegate: Item {
+                    id: entry
+
+                    required property int index
+                    required property string name
+                    required property string path
+
                     height: 50;
                     width: parent == null ? 200 : parent.width;
 
                     Text {
                         anchors.centerIn: parent;
-                        text: name;
+                        text: entry.name
                     }
 
                     MouseArea {
                         anchors.fill: parent;
                         onClicked: {
-                            listView.currentIndex = index
-                            sceneLoader.source = path
+                            listView.currentIndex = entry.index
+                            sceneLoader.source = entry.path
                         }
                     }
                 }

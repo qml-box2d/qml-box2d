@@ -21,7 +21,7 @@ Body {
     Edge {
         id: edge
 
-        onBeginContact: body.beginContact(other)
-        onEndContact: body.endContact(other)
+        onBeginContact: other => body.beginContact(other)
+        onEndContact: other => body.endContact(other)
     }
 }
