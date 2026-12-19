@@ -160,11 +160,10 @@ signals:
     void gravityScaleChanged();
     void positionChanged();
 
-private slots:
+private:
     void markTransformDirty();
     void onWorldPixelsPerMeterChanged();
 
-private:
     void createBody();
 
     Box2DWorld *mWorld;

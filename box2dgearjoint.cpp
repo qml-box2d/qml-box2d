@@ -70,12 +70,14 @@ void Box2DGearJoint::setJoint1(Box2DJoint *joint1)
         joint1 = nullptr;
     }
 
+    disconnect(m_joint1Created);
     m_joint1 = joint1;
 
     if (!joint1 || joint1->joint())
         initialize();
     else
-        connect(joint1, SIGNAL(created()), this, SLOT(joint1Created()));
+        m_joint1Created = connect(joint1, &Box2DJoint::created, this,
+                                &Box2DJoint::initialize, Qt::SingleShotConnection);
 
     emit joint1Changed();
 }
@@ -90,12 +92,14 @@ void Box2DGearJoint::setJoint2(Box2DJoint *joint2)
         joint2 = nullptr;
     }
 
+    disconnect(m_joint2Created);
     m_joint2 = joint2;
 
     if (!joint2 || joint2->joint())
         initialize();
     else
-        connect(joint2, SIGNAL(created()), this, SLOT(joint2Created()));
+        m_joint2Created = connect(joint2, &Box2DJoint::created, this,
+                                &Box2DJoint::initialize, Qt::SingleShotConnection);
 
     emit joint2Changed();
 }
@@ -115,16 +119,4 @@ b2Joint *Box2DGearJoint::createJoint()
     jointDef.ratio = m_ratio;
 
     return world()->world().CreateJoint(&jointDef);
-}
-
-void Box2DGearJoint::joint1Created()
-{
-    disconnect(m_joint1, SIGNAL(created()), this, SLOT(joint1Created()));
-    initialize();
-}
-
-void Box2DGearJoint::joint2Created()
-{
-    disconnect(m_joint2, SIGNAL(created()), this, SLOT(joint2Created()));
-    initialize();
 }

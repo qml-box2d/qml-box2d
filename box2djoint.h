@@ -108,10 +108,6 @@ protected:
         }
     }
 
-private slots:
-    void bodyACreated();
-    void bodyBCreated();
-
 signals:
     void collideConnectedChanged();
     void bodyAChanged();
@@ -119,6 +115,8 @@ signals:
     void created();
 
 private:
+    QMetaObject::Connection mBodyACreated;
+    QMetaObject::Connection mBodyBCreated;
     JointType mJointType;
     bool mCollideConnected;
     bool mComponentComplete;

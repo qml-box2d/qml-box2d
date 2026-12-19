@@ -60,11 +60,9 @@ signals:
 protected:
     b2Joint *createJoint() override;
 
-private slots:
-    void joint1Created();
-    void joint2Created();
-
 private:
+    QMetaObject::Connection m_joint1Created;
+    QMetaObject::Connection m_joint2Created;
     Box2DJoint *m_joint1;
     Box2DJoint *m_joint2;
     float m_ratio;

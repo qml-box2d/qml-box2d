@@ -337,9 +337,9 @@ void Box2DBody::setWorld(Box2DWorld *world)
         return;
 
     if (mWorld)
-        disconnect(mWorld, SIGNAL(pixelsPerMeterChanged()), this, SLOT(onWorldPixelsPerMeterChanged()));
+        disconnect(mWorld, &Box2DWorld::pixelsPerMeterChanged, this, &Box2DBody::onWorldPixelsPerMeterChanged);
     if (world)
-        connect(world, SIGNAL(pixelsPerMeterChanged()), this, SLOT(onWorldPixelsPerMeterChanged()));
+        connect(world, &Box2DWorld::pixelsPerMeterChanged, this, &Box2DBody::onWorldPixelsPerMeterChanged);
 
     // Destroy body when leaving our previous world
     if (mWorld && mBody) {
@@ -356,16 +356,19 @@ void Box2DBody::setTarget(QQuickItem *target)
     if (mTarget == target)
         return;
 
-    if (mTarget)
-        mTarget->disconnect(this);
+    if (mTarget) {
+        disconnect(mTarget, &QQuickItem::xChanged, this, &Box2DBody::markTransformDirty);
+        disconnect(mTarget, &QQuickItem::yChanged, this, &Box2DBody::markTransformDirty);
+        disconnect(mTarget, &QQuickItem::rotationChanged, this, &Box2DBody::markTransformDirty);
+    }
 
     mTarget = target;
     mTransformDirty = target != nullptr;
 
     if (target) {
-        connect(target, SIGNAL(xChanged()), this, SLOT(markTransformDirty()));
-        connect(target, SIGNAL(yChanged()), this, SLOT(markTransformDirty()));
-        connect(target, SIGNAL(rotationChanged()), this, SLOT(markTransformDirty()));
+        connect(target, &QQuickItem::xChanged, this, &Box2DBody::markTransformDirty);
+        connect(target, &QQuickItem::yChanged, this, &Box2DBody::markTransformDirty);
+        connect(target, &QQuickItem::rotationChanged, this, &Box2DBody::markTransformDirty);
     }
 
     emit targetChanged();

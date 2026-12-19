@@ -64,12 +64,14 @@ void Box2DJoint::setBodyA(Box2DBody *bodyA)
     if (mBodyA == bodyA)
         return;
 
+    disconnect(mBodyACreated);
     mBodyA = bodyA;
 
     if (!bodyA || bodyA->body())
         initialize();
     else
-        connect(bodyA, SIGNAL(bodyCreated()), this, SLOT(bodyACreated()));
+        mBodyACreated = connect(bodyA, &Box2DBody::bodyCreated, this,
+                                &Box2DJoint::initialize, Qt::SingleShotConnection);
 
     emit bodyAChanged();
 }
@@ -79,12 +81,14 @@ void Box2DJoint::setBodyB(Box2DBody *bodyB)
     if (mBodyB == bodyB)
         return;
 
+    disconnect(mBodyBCreated);
     mBodyB = bodyB;
 
     if (!bodyB || bodyB->body())
         initialize();
     else
-        connect(bodyB, SIGNAL(bodyCreated()), this, SLOT(bodyBCreated()));
+        mBodyBCreated = connect(bodyB, &Box2DBody::bodyCreated, this,
+                                &Box2DJoint::initialize, Qt::SingleShotConnection);
 
     emit bodyBChanged();
 }
@@ -139,18 +143,6 @@ void Box2DJoint::initializeJointDef(b2JointDef &def)
     def.bodyA = bodyA()->body();
     def.bodyB = bodyB()->body();
     def.collideConnected = mCollideConnected;
-}
-
-void Box2DJoint::bodyACreated()
-{
-    disconnect(mBodyA, SIGNAL(bodyCreated()), this, SLOT(bodyACreated()));
-    initialize();
-}
-
-void Box2DJoint::bodyBCreated()
-{
-    disconnect(mBodyB, SIGNAL(bodyCreated()), this, SLOT(bodyBCreated()));
-    initialize();
 }
 
 #include "moc_box2djoint.cpp"

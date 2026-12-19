@@ -71,10 +71,9 @@ signals:
     void flagsChanged();
     void worldChanged();
 
-private slots:
+private:
     void onWorldStepped();
 
-private:
     Box2DWorld *mWorld;
     qreal mAxisScale;
     DebugFlag mFlags;

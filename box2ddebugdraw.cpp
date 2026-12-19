@@ -314,12 +314,12 @@ void Box2DDebugDraw::setWorld(Box2DWorld *world)
         return;
 
     if (mWorld)
-        mWorld->disconnect(this);
+        disconnect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::onWorldStepped);
 
     mWorld = world;
 
     if (mWorld)
-        connect(mWorld, SIGNAL(stepped()), SLOT(onWorldStepped()));
+        connect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::onWorldStepped);
 
     emit worldChanged();
 }
