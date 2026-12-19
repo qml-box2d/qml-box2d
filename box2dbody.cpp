@@ -349,6 +349,7 @@ void Box2DBody::setWorld(Box2DWorld *world)
 
     mWorld = world;
     createBody();
+    emit worldChanged();
 }
 
 void Box2DBody::setTarget(QQuickItem *target)

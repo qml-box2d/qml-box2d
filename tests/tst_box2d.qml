@@ -77,9 +77,40 @@ Item {
         }
     }
 
+    Component {
+        id: worldScene
+        Item {
+            id: sceneRoot
+            property alias body: body
+            property alias second: second
+            property World observedWorld: body.world
+            property int changes: 0
+
+            World { id: first; running: false }
+            World { id: second; running: false }
+            Body {
+                id: body
+                world: first
+                onWorldChanged: sceneRoot.changes++
+            }
+        }
+    }
+
     TestCase {
         name: "Box2D"
         when: windowShown
+
+        function test_worldChanged() {
+            const scene = createTemporaryObject(worldScene, root)
+            scene.changes = 0
+            scene.body.world = scene.second
+            compare(scene.observedWorld, scene.second)
+            scene.body.world = scene.second
+            compare(scene.changes, 1)
+            scene.body.world = null
+            compare(scene.observedWorld, null)
+            compare(scene.changes, 2)
+        }
 
         function test_edgeEndpoints() {
             var scene = createTemporaryObject(edgeScene, root)
