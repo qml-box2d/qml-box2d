@@ -25,14 +25,15 @@ If you distribute the plugin with bundled Box2D, include
 `external/box2d/LICENSE` with it.
 
 Multiple CMake options exist:
-* USE_SYSTEM_BOX2D (OFF by default) to use an installed single-precision Box2D 3.x library (3.2.0 or later). You can skip the submodule step in this case.
+* USE_SYSTEM_BOX2D (OFF by default) to use an installed Box2D 3.x library (3.2.0 or later). You can skip the submodule step in this case.
+* BOX2D_DOUBLE_PRECISION (OFF by default) to keep world positions in double precision with bundled Box2D. System builds use the precision of the installed library.
 * BUILD_EXAMPLES (ON by default) to build the examples along with the plugin. It will generate a binary `box2qml-examples` in the `bin` folder that you can run.
 * BUILD_SHARED_LIBS (ON by default) to build either a STATIC or SHARED library.
 
 ### Updating to Box2D 3.2
 
 See the [migration guide](docs/box2d-3.2.md) for the new QML import,
-stepping, contact events and joint settings. Gear and pulley joints
+physics settings, joints, shape queries and replay. Gear and pulley joints
 are no longer available.
 
 ### Running the tests
