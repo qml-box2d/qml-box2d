@@ -380,6 +380,20 @@ Item {
             compare(scene.box.sensorOverlaps().length, 0)
         }
 
+        function test_windWake() {
+            const scene = createTemporaryObject(queryScene, root)
+            scene.body.enabled = false
+            scene.box.applyWind(Qt.point(10, 0), 1, 0)
+            scene.body.enabled = true
+            scene.body.awake = false
+            scene.box.applyWind(Qt.point(10, 0), 1, 0, false)
+            verify(!scene.body.awake)
+            scene.box.applyWind(Qt.point(10, 0), 1, 0)
+            verify(scene.body.awake)
+            scene.world.step()
+            verify(scene.body.linearVelocity.x > 0)
+        }
+
         function test_motionLocks() {
             const scene = createTemporaryObject(queryScene, root)
             const body = scene.body

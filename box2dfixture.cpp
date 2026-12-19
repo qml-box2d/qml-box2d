@@ -121,10 +121,22 @@ void Box2DFixture::setEnableHitEvents(bool value)
 
 void Box2DFixture::applyWind(QPointF wind, float drag, float lift, bool wake)
 {
-    if (!b2IsValidVec2(invertY(wind)) || !qIsFinite(drag) || !qIsFinite(lift))
+    if (mShapes.isEmpty() || !b2IsValidVec2(invertY(wind)) || !qIsFinite(drag) || !qIsFinite(lift))
         return;
+    const auto body = mBody->body();
+    if (!b2Body_IsEnabled(body) || b2Body_GetType(body) != b2_dynamicBody)
+        return;
+
+    const auto type = b2Shape_GetType(mShapes.first());
+    if (type == b2_segmentShape || type == b2_chainSegmentShape)
+        return;
+
+    // In 3.2.0 b2Shape_ApplyWind takes a pointer to the sleeping body's
+    // simulation data before waking it, which can move that data.
+    if (wake && !b2Body_IsAwake(body))
+        b2Body_SetAwake(body, true);
     for (auto shape : std::as_const(mShapes))
-        b2Shape_ApplyWind(shape, invertY(wind), drag, lift, wake);
+        b2Shape_ApplyWind(shape, invertY(wind), drag, lift, false);
 }
 
 bool Box2DFixture::contains(QPointF point) const
