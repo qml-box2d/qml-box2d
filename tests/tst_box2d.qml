@@ -134,9 +134,112 @@ Item {
     Component { id: extraBox; Box { width: 10; height: 10; density: 1 } }
     Component { id: extraTarget; Item {} }
 
+    Component {
+        id: queryScene
+        Item {
+            id: parentScene
+            property alias world: physicsWorld
+            property alias item: item
+            property alias body: body
+            property alias box: box
+            property alias ray: ray
+            property int begins: 0
+            property int ends: 0
+            property int hits: 0
+            property point hitPoint
+            property point normal
+
+            World { id: physicsWorld; gravity: Qt.point(0, 0); running: false }
+            Item {
+                id: item
+                x: 100
+                y: 50
+                width: 20
+                height: 20
+                Body {
+                    id: body
+                    target: item
+                    world: physicsWorld
+                    bodyType: Body.Dynamic
+                    Box {
+                        id: box
+                        width: 20
+                        height: 20
+                        density: 1
+                        onBeginContact: parentScene.begins++
+                        onEndContact: parentScene.ends++
+                    }
+                }
+            }
+            Body {
+                world: physicsWorld
+                Box { x: 200; y: 50; width: 20; height: 20 }
+            }
+            RayCast {
+                id: ray
+                onFixtureReported: (fixture, point, normal, fraction) => {
+                    parentScene.hits++
+                    parentScene.hitPoint = point
+                    parentScene.normal = normal
+                    maxFraction = 0
+                }
+            }
+        }
+    }
+
     TestCase {
         name: "Box2D"
         when: windowShown
+
+        function comparePoint(actual, expected, tolerance) {
+            fuzzyCompare(actual.x, expected.x, tolerance)
+            fuzzyCompare(actual.y, expected.y, tolerance)
+        }
+
+        function test_coordinates() {
+            const scene = createTemporaryObject(queryScene, root)
+            for (const scale of [32, 50]) {
+                scene.world.pixelsPerMeter = scale
+                scene.item.rotation = 90
+                scene.world.step()
+                const p = Qt.point(3, 5)
+                const body = scene.body
+                comparePoint(body.toWorldPoint(p), Qt.point(115, 53), 0.01)
+                comparePoint(body.toLocalPoint(body.toWorldPoint(p)), p, 0.01)
+                comparePoint(body.toLocalVector(body.toWorldVector(p)), p, 0.01)
+            }
+            scene.body.awake = false
+            scene.item.x = 150
+            scene.world.step()
+            comparePoint(scene.body.getWorldCenter(), Qt.point(160, 60), 0.01)
+        }
+
+        function test_pairs_data() {
+            return [{tag: "contact", sensor: false}, {tag: "sensor", sensor: true}]
+        }
+
+        function test_pairs(data) {
+            const scene = createTemporaryObject(queryScene, root)
+            scene.box.sensor = data.sensor
+            scene.box.collidesWith = Fixture.None
+            scene.item.x = 185
+            scene.world.step()
+            compare(scene.begins, 0)
+            scene.box.collidesWith = Fixture.All
+            for (let i = 0; i < 3; ++i)
+                scene.world.step()
+            compare(scene.begins, 1)
+            scene.item.x = 100
+            scene.world.step()
+            compare(scene.ends, 1)
+        }
+
+        function test_rayClipping() {
+            const scene = createTemporaryObject(queryScene, root)
+            scene.world.rayCast(scene.ray, Qt.point(0, 60), Qt.point(300, 60))
+            compare(scene.hits, 1)
+            verify(scene.hitPoint.x === 100 || scene.hitPoint.x === 200)
+        }
 
         function test_disableEventsDuringContact() {
             const scene = createTemporaryObject(contactScene, root)
