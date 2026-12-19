@@ -14,7 +14,7 @@ Rectangle {
     property alias breakable: breaking.checked
 
     property Item controls: DemoPanel {
-        description: "Drop balls on the welded branches. Lower either limit to break weaker joints."
+        description: "Lower either limit to make branch welds easier to break. The trunk stays rigid."
         DemoButton {
             width: parent.width
             text: "Flexible branches"
@@ -27,8 +27,8 @@ Rectangle {
             text: "Breakable welds"
             checkable: true
         }
-        ParameterSlider { id: force; label: "Force limit"; enabled: breaking.checked; to: 30; value: 6; stepSize: 0.1; decimals: 1; unit: " N" }
-        ParameterSlider { id: torque; label: "Torque limit"; enabled: breaking.checked; to: 10; value: 2; stepSize: 0.1; decimals: 1; unit: " Nm" }
+        ParameterSlider { id: force; label: "Force limit"; enabled: breaking.checked; to: 50; value: 20; stepSize: 0.1; decimals: 1; unit: " N" }
+        ParameterSlider { id: torque; label: "Torque limit"; enabled: breaking.checked; to: 50; value: 30; stepSize: 0.1; decimals: 1; unit: " Nm" }
         Text { text: "Broken welds  " + screen.broken; color: "#183650"; font.pixelSize: 14 }
     }
     readonly property int wallMeasure: 40 
@@ -49,7 +49,7 @@ Rectangle {
 
             fixtures: Circle {
                 radius: box.width / 2
-                density: 0.1
+                density: 0.4
                 friction: 0.3
                 restitution: 0.5
             }
@@ -70,8 +70,6 @@ Rectangle {
         PhysicsItem {
             id: link
 
-            width: 20
-            height: 20
             z: 1
             bodyType: Body.Dynamic
 
@@ -91,9 +89,9 @@ Rectangle {
     }
 
     Component {
-        id: linkJoint
+        id: branchJoint
         WeldJoint {
-            angularHertz: screen.crazy ? 15 : 0
+            angularHertz: screen.crazy ? 30 : 0
             angularDampingRatio: 0.5
             forceThreshold: screen.breakable ? force.value : 1e30
             torqueThreshold: screen.breakable ? torque.value : 1e30
@@ -105,55 +103,59 @@ Rectangle {
         }
     }
 
-    function createBranch(base,count) {
-        var prevLink = base;
-        var angle = Math.random() * 10 - 5;
-        for (var i = 0; i < count; i++) {
-            var newLink = linkComponent.createObject(screen);
-            newLink.width = 20;
-            newLink.height = 3 + count - i;
-            if (count % 2) {
-                newLink.x = prevLink.x + prevLink.width;
-                newLink.y = prevLink.y - (prevLink.height / 2);
-            } else {
-                newLink.x = prevLink.x - newLink.width;
-                newLink.y = prevLink.y - (prevLink.height / 2);
-            }
-            var newJoint = linkJoint.createObject(screen);
-            if (count % 2) {
-                newJoint.localAnchorA = Qt.point(prevLink.width, prevLink.height / 2);
-                newJoint.localAnchorB = Qt.point(0, newLink.height / 2);
-            } else {
-                newJoint.localAnchorA = Qt.point(0, prevLink.height / 2);
-                newJoint.localAnchorB = Qt.point(newLink.width, newLink.height / 2);
-            }
-            newJoint.referenceAngle = angle;
-            newJoint.bodyA = prevLink.body;
-            newJoint.bodyB = newLink.body;
-            prevLink = newLink;
+    Component {
+        id: trunkJoint
+        WeldJoint {}
+    }
+
+    function createBranch(base, count) {
+        const linkWidth = 20
+        const right = count % 2 === 1
+        const bend = (right ? -1 : 1) * Math.random() * 3
+        let prevLink = base
+        for (let i = 0; i < count; ++i) {
+            const anchor = Qt.point(right ? prevLink.width : 0, prevLink.height / 2)
+            const start = prevLink.mapToItem(screen, anchor)
+            const linkHeight = 3 + count - i
+            const link = linkComponent.createObject(screen, {
+                x: right ? start.x : start.x - linkWidth,
+                y: start.y - linkHeight / 2,
+                width: linkWidth,
+                height: linkHeight,
+                transformOrigin: right ? Item.Left : Item.Right,
+                rotation: (i + 1) * bend
+            })
+            branchJoint.createObject(screen, {
+                localAnchorA: anchor,
+                localAnchorB: Qt.point(right ? 0 : link.width, link.height / 2),
+                bodyA: prevLink.body,
+                bodyB: link.body
+            })
+            prevLink = link
         }
     }
 
     World { id: physicsWorld }
 
     Component.onCompleted: {
-        var prevLink = bodyA;
-        for (var i = 0; i < 10; i++) {
-            var newLink = linkComponent.createObject(screen);
-            newLink.x = middlePosX + i * 3;
-            newLink.y = (screen.height - wallMeasure - bodyA.height) - (i * 40);
-            newLink.width = 20 - i * 1.5;
-            newLink.height = 40;
-            var newJoint = linkJoint.createObject(screen);
-            if (i == 0)
-                newJoint.localAnchorA = Qt.point(bodyA.width / 2, 0);
-            else
-                newJoint.localAnchorA = Qt.point(newLink.width / 2, 0);
-            newJoint.localAnchorB = Qt.point(newLink.width / 2, newLink.height);
-            newJoint.bodyA = prevLink.body;
-            newJoint.bodyB = newLink.body;
-            prevLink = newLink;
-            createBranch(newLink, 10 - i);
+        const linkHeight = 40
+        let prevLink = bodyA
+        for (let i = 0; i < 10; ++i) {
+            const linkWidth = 20 - i * 1.5
+            const link = linkComponent.createObject(screen, {
+                x: middlePosX - linkWidth / 2,
+                y: prevLink.y - linkHeight,
+                width: linkWidth,
+                height: linkHeight
+            })
+            trunkJoint.createObject(screen, {
+                localAnchorA: Qt.point(prevLink.width / 2, 0),
+                localAnchorB: Qt.point(link.width / 2, link.height),
+                bodyA: prevLink.body,
+                bodyB: link.body
+            })
+            createBranch(link, 10 - i)
+            prevLink = link
         }
     }
 
@@ -232,19 +234,17 @@ Rectangle {
         visible: false
     }
 
-    function xPos() {
-        return (Math.floor(Math.random() * (maxBallPos - minBallPos)) + minBallPos)
+    function dropBall(x) {
+        ballComponent.createObject(screen, { x: x, y: 50 })
     }
 
     Timer {
         interval: screen.crazy ? 300 : 1000
         running: true
         repeat: true
-        
         onTriggered: {
-            var newBox = ballComponent.createObject(screen)
-            newBox.x = xPos()
-            newBox.y = 50;
+            const x = Math.floor(Math.random() * (maxBallPos - minBallPos)) + minBallPos
+            screen.dropBall(x)
         }
     }
 }

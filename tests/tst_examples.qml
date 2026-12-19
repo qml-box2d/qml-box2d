@@ -109,10 +109,14 @@ Item {
         function test_breakableWelds() {
             const scene = loadScene("weld/main")
             advance(scene, 30)
-            compare(scene.broken, 0)
             scene.breakable = true
-            advance(scene, 90)
-            verify(scene.broken > 0)
+            advance(scene, 180)
+            compare(scene.broken, 0)
+
+            // Hit the short branch just to the right of the trunk.
+            scene.dropBall(410)
+            advance(scene, 60)
+            compare(scene.broken, 1)
         }
 
         function test_filtering() {
