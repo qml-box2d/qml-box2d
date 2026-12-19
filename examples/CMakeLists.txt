@@ -24,10 +24,9 @@ set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
-add_executable(box2qml-examples
-    main.cpp
-    example.qrc
+qt_add_executable(box2qml-examples main.cpp example.qrc)
 
+set(scene_files
     accelerometer/WoodenBox.qml
     accelerometer/accelerometer.qml
 
@@ -83,7 +82,7 @@ add_executable(box2qml-examples
 
     polygons/Trapezoid.qml
     polygons/polygons.qml
-    
+
     prismatic/Square.qml
     prismatic/prismatic.qml
 
@@ -111,13 +110,25 @@ add_executable(box2qml-examples
     shared/RectangleBoxBody.qml
     shared/ScreenBoundaries.qml
 
-    ui.qml
-
     weld/Wall.qml
     weld/main.qml
 
     wheel/Wall.qml
     wheel/main.qml
+)
+
+# Scene-local types such as Wall and WoodenBox can have the same name.
+set_source_files_properties(${scene_files} PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.8)
+    # Keep implicit imports local to each scene directory.
+    set(scene_options NO_GENERATE_EXTRA_QMLDIRS)
+endif()
+
+qt_add_qml_module(box2qml-examples
+    URI Box2DExamples
+    VERSION 1.0
+    ${scene_options}
+    QML_FILES Main.qml ${scene_files}
 )
 
 target_link_libraries(box2qml-examples PRIVATE Qt6::Quick Qt6::Widgets)

@@ -84,7 +84,7 @@ jobs:
             args+=(--max-warnings 0)
           fi
           "$QT_ROOT_DIR/bin/qmllint" "${args[@]}" -I build/bin/plugins \
-            examples/ui.qml examples/shared/*Body.qml tests/*.qml
+            examples/Main.qml examples/shared/*Body.qml tests/*.qml
 
       - name: Test
         if: runner.os == 'Linux'
