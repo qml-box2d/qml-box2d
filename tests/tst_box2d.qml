@@ -1,6 +1,6 @@
-import QtQuick 2.12
-import QtQuick.Window 2.12
-import QtTest 1.2
+import QtQuick
+import QtQuick.Window
+import QtTest
 import Box2D 2.0
 
 Item {
