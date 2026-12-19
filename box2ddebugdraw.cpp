@@ -300,7 +300,7 @@ void Box2DDebugDraw::setAxisScale(qreal axisScale)
     }
 }
 
-void Box2DDebugDraw::setFlags(DebugFlag flags)
+void Box2DDebugDraw::setFlags(DebugFlags flags)
 {
     if (mFlags != flags) {
         mFlags = flags;
@@ -334,7 +334,7 @@ QSGNode *Box2DDebugDraw::updatePaintNode(QSGNode *oldNode, QQuickItem::UpdatePai
 
     QSGTransformNode *root = new QSGTransformNode;
     DebugDraw debugDraw(root, *mWorld);
-    debugDraw.SetFlags(mFlags);
+    debugDraw.SetFlags(mFlags.toInt());
     debugDraw.setAxisScale(mAxisScale);
     debugDraw.draw();
     return root;

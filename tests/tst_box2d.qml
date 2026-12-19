@@ -13,12 +13,18 @@ Item {
         Rectangle {
             anchors.fill: parent
             color: "black"
+            property alias draw: debugDraw
+            property alias edge: edge
             World { id: physicsWorld; running: false; pixelsPerMeter: 50 }
             Body {
                 world: physicsWorld
-                Edge { vertices: [Qt.point(20, 40), Qt.point(80, 40)] }
+                Edge {
+                    id: edge
+                    vertices: [Qt.point(20, 40), Qt.point(80, 40)]
+                }
             }
             DebugDraw {
+                id: debugDraw
                 anchors.fill: parent
                 world: physicsWorld
                 flags: DebugDraw.Shape
@@ -110,6 +116,16 @@ Item {
             scene.body.world = null
             compare(scene.observedWorld, null)
             compare(scene.changes, 2)
+        }
+
+        function test_combinedFlags() {
+            const scene = createTemporaryObject(edgeScene, root)
+            scene.draw.flags = DebugDraw.Shape | DebugDraw.Joint
+            compare(scene.draw.flags, 3)
+            scene.edge.categories = Fixture.Category1 | Fixture.Category3
+            compare(scene.edge.categories, 5)
+            scene.edge.collidesWith = Fixture.Category2 | Fixture.Category4
+            compare(scene.edge.collidesWith, 10)
         }
 
         function test_edgeEndpoints() {

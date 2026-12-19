@@ -38,7 +38,7 @@ class Box2DDebugDraw : public QQuickItem
     QML_NAMED_ELEMENT(DebugDraw)
 
     Q_PROPERTY(qreal axisScale READ axisScale WRITE setAxisScale NOTIFY axisScaleChanged)
-    Q_PROPERTY(DebugFlag flags READ flags WRITE setFlags NOTIFY flagsChanged)
+    Q_PROPERTY(DebugFlags flags READ flags WRITE setFlags NOTIFY flagsChanged)
     Q_PROPERTY(Box2DWorld *world READ world WRITE setWorld NOTIFY worldChanged)
 
 public:
@@ -51,14 +51,16 @@ public:
         Everything = 31
     };
     Q_ENUM(DebugFlag)
+    Q_DECLARE_FLAGS(DebugFlags, DebugFlag)
+    Q_FLAG(DebugFlags)
 
     explicit Box2DDebugDraw(QQuickItem *parent = nullptr);
 
     qreal axisScale() const;
     void setAxisScale(qreal _axisScale);
 
-    DebugFlag flags() const;
-    void setFlags(DebugFlag flags);
+    DebugFlags flags() const;
+    void setFlags(DebugFlags flags);
 
     Box2DWorld *world() const;
     void setWorld(Box2DWorld *world);
@@ -76,15 +78,17 @@ private:
 
     Box2DWorld *mWorld;
     qreal mAxisScale;
-    DebugFlag mFlags;
+    DebugFlags mFlags;
 };
+
+Q_DECLARE_OPERATORS_FOR_FLAGS(Box2DDebugDraw::DebugFlags)
 
 inline qreal Box2DDebugDraw::axisScale() const
 {
     return mAxisScale;
 }
 
-inline Box2DDebugDraw::DebugFlag Box2DDebugDraw::flags() const
+inline Box2DDebugDraw::DebugFlags Box2DDebugDraw::flags() const
 {
     return mFlags;
 }

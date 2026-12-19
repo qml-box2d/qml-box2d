@@ -51,8 +51,6 @@ class Box2DFixture : public QObject
     Q_PROPERTY(CategoryFlags collidesWith READ collidesWith WRITE setCollidesWith NOTIFY collidesWithChanged)
     Q_PROPERTY(int groupIndex READ groupIndex WRITE setGroupIndex NOTIFY groupIndexChanged)
 
-    Q_FLAGS(CategoryFlags)
-
 public:
     explicit Box2DFixture(QObject *parent = nullptr);
 
@@ -64,6 +62,7 @@ public:
     Q_ENUM(CategoryFlag)
 
     Q_DECLARE_FLAGS(CategoryFlags, CategoryFlag)
+    Q_FLAG(CategoryFlags)
 
     float density() const;
     void setDensity(float density);
