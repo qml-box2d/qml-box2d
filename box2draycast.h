@@ -33,9 +33,10 @@
 #include <box2d/box2d.h>
 
 class Box2DFixture;
+class Box2DWorld;
 Q_MOC_INCLUDE("box2dfixture.h")
 
-class Box2DRayCast : public QObject, public b2RayCastCallback
+class Box2DRayCast : public QObject
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(RayCast)
@@ -45,10 +46,7 @@ class Box2DRayCast : public QObject, public b2RayCastCallback
 public:
     Box2DRayCast(QObject *parent = nullptr);
 
-    float ReportFixture(b2Fixture *fixture,
-                          const b2Vec2 &point,
-                          const b2Vec2 &normal,
-                          float fraction) override;
+    void cast(Box2DWorld &world, b2Vec2 origin, b2Vec2 translation);
 
     float maxFraction() const;
     void setMaxFraction(float maxFraction);

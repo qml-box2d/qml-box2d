@@ -28,13 +28,11 @@
 #include "box2dworld.h"
 
 #include "box2dbody.h"
-#include "box2dcontact.h"
 #include "box2dfixture.h"
-#include "box2djoint.h"
 #include "box2draycast.h"
 
-#include <QPointer>
-
+#include <QElapsedTimer>
+#include <QScopedValueRollback>
 #include <utility>
 
 StepDriver::StepDriver(Box2DWorld *world)
@@ -54,114 +52,111 @@ void StepDriver::updateCurrentTime(int)
     mWorld->step();
 }
 
-
-class ContactEvent
+namespace {
+struct ContactEvent
 {
-public:
-    enum Type {
-        BeginContact,
-        EndContact
-    };
-
+    enum Type { Begin, End, Hit };
     Type type;
-    QPointer<Box2DFixture> fixtureA;
-    QPointer<Box2DFixture> fixtureB;
+    b2ShapeId a;
+    b2ShapeId b;
+    QPointF point = {};
+    QPointF normal = {};
+    float speed = 0;
 };
 
-class ContactListener : public b2ContactListener
+QList<ContactEvent> contactEvents(const Box2DWorld &world)
 {
-public:
-    explicit ContactListener(Box2DWorld *world);
-    void BeginContact(b2Contact *contact) override;
-    void EndContact(b2Contact *contact) override;
-    void PreSolve(b2Contact *contact, const b2Manifold *oldManifold) override;
-    void PostSolve(b2Contact *contact, const b2ContactImpulse *impulse) override;
-
-    void removeEvent(int index) { mEvents.removeAt(index); }
-    QList<ContactEvent> takeEvents() { return std::exchange(mEvents, {}); }
-    const QList<ContactEvent> &events() { return mEvents; }
-
-private:
-    QList<ContactEvent> mEvents;
-    Box2DWorld *mWorld;
-    Box2DContact mContact;
-};
-
-ContactListener::ContactListener(Box2DWorld *world) :
-    mWorld(world)
-{
+    QList<ContactEvent> events;
+    const auto contacts = b2World_GetContactEvents(world.world());
+    const auto sensors = b2World_GetSensorEvents(world.world());
+    events.reserve(contacts.beginCount + contacts.endCount + contacts.hitCount
+                   + sensors.beginCount + sensors.endCount);
+    for (int i = 0; i < contacts.beginCount; ++i) {
+        const auto &e = contacts.beginEvents[i];
+        events.append({ContactEvent::Begin, e.shapeIdA, e.shapeIdB});
+    }
+    for (int i = 0; i < contacts.endCount; ++i) {
+        const auto &e = contacts.endEvents[i];
+        events.append({ContactEvent::End, e.shapeIdA, e.shapeIdB});
+    }
+    for (int i = 0; i < contacts.hitCount; ++i) {
+        const auto &e = contacts.hitEvents[i];
+        events.append({ContactEvent::Hit, e.shapeIdA, e.shapeIdB,
+                       world.toPixels(e.point), invertY(e.normal), e.approachSpeed});
+    }
+    for (int i = 0; i < sensors.beginCount; ++i) {
+        const auto &e = sensors.beginEvents[i];
+        events.append({ContactEvent::Begin, e.sensorShapeId, e.visitorShapeId});
+    }
+    for (int i = 0; i < sensors.endCount; ++i) {
+        const auto &e = sensors.endEvents[i];
+        events.append({ContactEvent::End, e.sensorShapeId, e.visitorShapeId});
+    }
+    return events;
 }
 
-void ContactListener::BeginContact(b2Contact *contact)
+void deliver(const ContactEvent &event, bool reverse)
 {
-    ContactEvent event;
-    event.type = ContactEvent::BeginContact;
-    event.fixtureA = toBox2DFixture(contact->GetFixtureA());
-    event.fixtureB = toBox2DFixture(contact->GetFixtureB());
-    mEvents.append(event);
+    // End events can refer to destroyed shapes. A handler can also replace
+    // either fixture before the other participant receives the same event.
+    auto *a = toBox2DFixture(reverse ? event.b : event.a);
+    auto *b = toBox2DFixture(reverse ? event.a : event.b);
+    if (!a || !b)
+        return;
+
+    switch (event.type) {
+    case ContactEvent::Begin: emit a->beginContact(b); break;
+    case ContactEvent::End: emit a->endContact(b); break;
+    case ContactEvent::Hit:
+        emit a->hit(b, event.point, reverse ? -event.normal : event.normal, event.speed);
+        break;
+    }
 }
 
-void ContactListener::EndContact(b2Contact *contact)
+b2WorldId createWorld()
 {
-    ContactEvent event;
-    event.type = ContactEvent::EndContact;
-    event.fixtureA = toBox2DFixture(contact->GetFixtureA());
-    event.fixtureB = toBox2DFixture(contact->GetFixtureB());
-    mEvents.append(event);
+    auto def = b2DefaultWorldDef();
+    def.gravity = {0, -10};
+    return b2CreateWorld(&def);
 }
-
-void ContactListener::PreSolve(b2Contact *contact, const b2Manifold *oldManifold)
-{
-    Q_UNUSED(oldManifold)
-    mContact.setContact(contact);
-    emit mWorld->preSolve(&mContact);
-}
-
-void ContactListener::PostSolve(b2Contact *contact, const b2ContactImpulse *impulse)
-{
-    Q_UNUSED(impulse)
-    mContact.setContact(contact);
-    emit mWorld->postSolve(&mContact);
-}
+} // namespace
 
 static QPointer<Box2DWorld> mDefaultWorld;
 
 Box2DWorld::Box2DWorld(QObject *parent) :
     QObject(parent),
-    mWorld(b2Vec2(0.0f, -10.0f)),
-    mContactListener(nullptr),
+    mWorld(createWorld()),
     mTimeStep(1.0f / 60.0f),
-    mVelocityIterations(8),
-    mPositionIterations(3),
+    mSubStepCount(4),
     mComponentComplete(false),
     mIsRunning(true),
-    mSynchronizing(false),
     mStepDriver(new StepDriver(this)),
-    mProfile(new Box2DProfile(&mWorld, this)),
+    mProfile(new Box2DProfile(this)),
     mEnableContactEvents(true),
     mPixelsPerMeter(32.0f)
-
 {
-    mWorld.SetDestructionListener(this);
+    if (B2_IS_NULL(mWorld)) {
+        mIsRunning = false;
+        qWarning() << "World: Box2D world limit reached";
+        return;
+    }
     if (!mDefaultWorld)
         mDefaultWorld = this;
 }
 
 Box2DWorld::~Box2DWorld()
 {
-    // The bodies and joints will be deleted as part of the world, so it's
-    // important that they are no longer referenced from the Box2DBody and
-    // Box2DJoint instances.
-    for (b2Body *body = mWorld.GetBodyList(); body; body = body->GetNext())
-        toBox2DBody(body)->nullifyBody();
-    for (b2Joint *joint = mWorld.GetJointList(); joint; joint = joint->GetNext())
-        toBox2DJoint(joint)->nullifyJoint();
-    enableContactListener(false);
+    for (Box2DBody *body : std::as_const(mBodies)) {
+        if (body)
+            body->nullifyBody();
+    }
+    if (B2_IS_NON_NULL(mWorld))
+        b2DestroyWorld(mWorld);
 }
 
 void Box2DWorld::setTimeStep(float timeStep)
 {
-    if (mTimeStep != timeStep) {
+    if (timeStep > 0 && qIsFinite(timeStep) && mTimeStep != timeStep) {
         mTimeStep = timeStep;
         emit timeStepChanged();
     }
@@ -169,7 +164,7 @@ void Box2DWorld::setTimeStep(float timeStep)
 
 void Box2DWorld::setRunning(bool running)
 {
-    if (mIsRunning == running)
+    if (B2_IS_NULL(mWorld) || mIsRunning == running)
         return;
 
     mIsRunning = running;
@@ -183,81 +178,47 @@ void Box2DWorld::setRunning(bool running)
     }
 }
 
-void Box2DWorld::setVelocityIterations(int iterations)
+void Box2DWorld::setSubStepCount(int count)
 {
-    if (mVelocityIterations != iterations) {
-        mVelocityIterations = iterations;
-        emit velocityIterationsChanged();
-    }
-}
-
-void Box2DWorld::setPositionIterations(int iterations)
-{
-    if (mPositionIterations != iterations) {
-        mPositionIterations = iterations;
-        emit positionIterationsChanged();
+    if (count > 0 && mSubStepCount != count) {
+        mSubStepCount = count;
+        emit subStepCountChanged();
     }
 }
 
 QPointF Box2DWorld::gravity() const
 {
-    return invertY(mWorld.GetGravity());
+    return B2_IS_NON_NULL(mWorld) ? invertY(b2World_GetGravity(mWorld)) : QPointF();
 }
 
 void Box2DWorld::setGravity(const QPointF &gravity)
 {
-    const b2Vec2 invertedGravity = invertY(gravity);
-    if (mWorld.GetGravity() == invertedGravity)
+    if (B2_IS_NULL(mWorld) || !b2IsValidVec2(invertY(gravity)) || this->gravity() == gravity)
         return;
 
-    mWorld.SetGravity(invertedGravity);
+    b2World_SetGravity(mWorld, invertY(gravity));
     emit gravityChanged();
-}
-
-void Box2DWorld::setAutoClearForces(bool autoClearForces)
-{
-    if (mWorld.GetAutoClearForces() == autoClearForces)
-        return;
-
-    mWorld.SetAutoClearForces(autoClearForces);
-    emit autoClearForcesChanged();
 }
 
 void Box2DWorld::setEnableContactEvents(bool enableContactEvents)
 {
-    if(enableContactEvents == mEnableContactEvents)
+    if (enableContactEvents == mEnableContactEvents)
         return;
     mEnableContactEvents = enableContactEvents;
-    enableContactListener(mEnableContactEvents);
 
     emit enableContactEventsChanged();
 }
 
-void Box2DWorld::enableContactListener(bool enable)
-{
-    if (enable == (mContactListener != nullptr))
-        return;
-
-    if (enable) {
-        mContactListener = new ContactListener(this);
-        mWorld.SetContactListener(mContactListener);
-    } else {
-        mWorld.SetContactListener(nullptr);
-        delete mContactListener;
-        mContactListener = nullptr;
-    }
-}
-
 void Box2DWorld::setPixelsPerMeter(float pixelsPerMeter)
 {
-    if (pixelsPerMeter <= 0.0f) {
+    if (!qIsFinite(pixelsPerMeter) || pixelsPerMeter <= 0.0f) {
         qWarning("World: pixelsPerMeter must be > 0.0f");
         return;
     }
 
     if (mPixelsPerMeter != pixelsPerMeter) {
         mPixelsPerMeter = pixelsPerMeter;
-        pixelsPerMeterChanged();
+        emit pixelsPerMeterChanged();
     }
 }
 
@@ -269,82 +230,47 @@ void Box2DWorld::componentComplete()
 {
     mComponentComplete = true;
 
-    enableContactListener(mEnableContactEvents);
-
     if (mIsRunning)
         mStepDriver->start();
 }
 
-void Box2DWorld::SayGoodbye(b2Joint *joint)
-{
-    if (Box2DJoint *temp = toBox2DJoint(joint)) {
-        temp->nullifyJoint();
-        delete temp;
-    }
-}
-
-void Box2DWorld::SayGoodbye(b2Fixture *fixture)
-{
-    Box2DFixture *f = toBox2DFixture(fixture);
-    f->nullifyFixture();
-
-    if (mContactListener) {
-        QList<ContactEvent> events = mContactListener->events();
-        for (int i = events.count() - 1; i >= 0; i--) {
-            if(events.at(i).fixtureA == f || events.at(i).fixtureB == f)
-                mContactListener->removeEvent(i);
-        }
-    }
-}
-
 void Box2DWorld::step()
 {
-    // Update Box2D state before stepping
-    for (b2Body *body = mWorld.GetBodyList(); body; body = body->GetNext()) {
-        Box2DBody *b = toBox2DBody(body);
-        if (b->transformDirty() && b->isEnabled())
-            b->updateTransform();
+    if (mStepping || B2_IS_NULL(mWorld))
+        return;
+    QScopedValueRollback stepping(mStepping, true);
+    for (Box2DBody *body : std::as_const(mBodies)) {
+        if (body && body->transformDirty() && body->isEnabled())
+            body->updateTransform();
     }
+    b2World_Step(mWorld, mTimeStep, mSubStepCount);
+    mProfile->mProfile = b2World_GetProfile(mWorld);
 
-    mWorld.Step(mTimeStep, mVelocityIterations, mPositionIterations);
+    // All Box2D event arrays are transient. Snapshot them before calling QML.
+    QElapsedTimer timer;
+    timer.start();
+    const auto events = mEnableContactEvents ? contactEvents(*this) : QList<ContactEvent>();
+    const auto bodies = b2World_GetBodyEvents(mWorld);
+    QList<b2BodyMoveEvent> moves;
+    moves.reserve(bodies.moveCount);
+    for (int i = 0; i < bodies.moveCount; ++i)
+        moves.append(bodies.moveEvents[i]);
 
-    b2Timer timer;
-
-    // Update QML state after stepping
-    mSynchronizing = true;
-    for (b2Body *body = mWorld.GetBodyList(); body; body = body->GetNext()) {
-        Box2DBody *b = toBox2DBody(body);
-        if (b->isEnabled() && b->bodyType() != Box2DBody::Static && b->target())
-            b->synchronize();
+    for (const auto &move : std::as_const(moves)) {
+        if (b2Body_IsValid(move.bodyId))
+            static_cast<Box2DBody *>(move.userData)->synchronize(move.transform);
     }
-    mSynchronizing = false;
-
-    mProfile->mSynchronize = timer.GetMilliseconds();
-    timer.Reset();
-
-    if (mContactListener) {
-        // Handlers can disable the listener or queue events for the next step.
-        const auto events = mContactListener->takeEvents();
-        for (const ContactEvent &event : events) {
-            if (!event.fixtureA || !event.fixtureB)
-                continue;
-            switch (event.type) {
-            case ContactEvent::BeginContact:
-                emit event.fixtureA->beginContact(event.fixtureB);
-                if (event.fixtureA && event.fixtureB)
-                    emit event.fixtureB->beginContact(event.fixtureA);
-                break;
-            case ContactEvent::EndContact:
-                emit event.fixtureA->endContact(event.fixtureB);
-                if (event.fixtureA && event.fixtureB)
-                    emit event.fixtureB->endContact(event.fixtureA);
-                break;
-            }
-        }
+    mProfile->mSynchronize = timer.nsecsElapsed() / 1e6;
+    timer.restart();
+    for (const auto &event : events) {
+        if (!mEnableContactEvents)
+            break;
+        deliver(event, false);
+        if (mEnableContactEvents)
+            deliver(event, true);
     }
-
-    mProfile->mEmitSignals = timer.GetMilliseconds();
-
+    mProfile->mEmitSignals = timer.nsecsElapsed() / 1e6;
+    emit mProfile->changed();
     emit stepped();
 }
 
@@ -352,7 +278,8 @@ void Box2DWorld::rayCast(Box2DRayCast *rayCast,
                          const QPointF &point1,
                          const QPointF &point2)
 {
-    mWorld.RayCast(rayCast, toMeters(point1), toMeters(point2));
+    if (B2_IS_NON_NULL(mWorld) && rayCast && point1 != point2)
+        rayCast->cast(*this, toMeters(point1), toMeters(point2 - point1));
 }
 
 Box2DWorld *Box2DWorld::defaultWorld()

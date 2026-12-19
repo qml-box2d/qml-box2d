@@ -25,185 +25,128 @@
 
 #include "box2dprismaticjoint.h"
 
+#include "box2dbody.h"
 #include "box2dworld.h"
 
 Box2DPrismaticJoint::Box2DPrismaticJoint(QObject *parent)
-    : Box2DJoint(PrismaticJoint, parent)
-    , m_localAxisA(1.0, 0.0)
-    , m_referenceAngle(0.0f)
-    , m_enableLimit(false)
-    , m_lowerTranslation(0.0f)
-    , m_upperTranslation(0.0f)
-    , m_enableMotor(false)
-    , m_maxMotorForce(0.0f)
-    , m_motorSpeed(0.0f)
-    , m_defaultLocalAnchorA(true)
-    , m_defaultLocalAnchorB(true)
-    , m_defaultReferenceAngle(true)
+    : Box2DAnchoredJoint(PrismaticJoint, parent)
 {
 }
 
-void Box2DPrismaticJoint::setLocalAnchorA(const QPointF &localAnchorA)
+void Box2DPrismaticJoint::setLocalAxisA(QPointF value)
 {
-    m_defaultLocalAnchorA = false;
-
-    if (m_localAnchorA == localAnchorA)
+    if (value.isNull() || mLocalAxisA == value)
         return;
-
-    m_localAnchorA = localAnchorA;
-    emit localAnchorAChanged();
-}
-
-void Box2DPrismaticJoint::setLocalAnchorB(const QPointF &localAnchorB)
-{
-    m_defaultLocalAnchorB = false;
-
-    if (m_localAnchorB == localAnchorB)
-        return;
-
-    m_localAnchorB = localAnchorB;
-    emit localAnchorBChanged();
-}
-
-void Box2DPrismaticJoint::setLocalAxisA(const QPointF &localAxisA)
-{
-    if (m_localAxisA == localAxisA)
-        return;
-
-    m_localAxisA = localAxisA;
+    mLocalAxisA = value;
+    initialize();
     emit localAxisAChanged();
 }
 
-void Box2DPrismaticJoint::setLowerTranslation(float lowerTranslation)
+void Box2DPrismaticJoint::setReferenceAngle(float value)
 {
-    if (m_lowerTranslation == lowerTranslation)
+    if (!qIsFinite(value) || (!mDefaultReferenceAngle && mReferenceAngle == value))
         return;
+    mDefaultReferenceAngle = false;
+    mReferenceAngle = value;
+    initialize();
+    emit referenceAngleChanged();
+}
 
-    m_lowerTranslation = lowerTranslation;
-    if (prismaticJoint()) {
-        prismaticJoint()->SetLimits(world()->toMeters(lowerTranslation),
-                                    prismaticJoint()->GetUpperLimit());
+void Box2DPrismaticJoint::setEnableLimit(bool value)
+{
+    if (mEnableLimit == value)
+        return;
+    mEnableLimit = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_EnableLimit(joint(), value);
+        wakeBodies();
+    }
+    emit enableLimitChanged();
+}
+
+void Box2DPrismaticJoint::setLowerTranslation(float value)
+{
+    if (!qIsFinite(value) || mLowerTranslation == value)
+        return;
+    mLowerTranslation = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_SetLimits(joint(), world()->toMeters(qMin(mLowerTranslation, mUpperTranslation)),
+                                  world()->toMeters(qMax(mLowerTranslation, mUpperTranslation)));
+        wakeBodies();
     }
     emit lowerTranslationChanged();
 }
 
-void Box2DPrismaticJoint::setUpperTranslation(float upperTranslation)
+void Box2DPrismaticJoint::setUpperTranslation(float value)
 {
-    if (m_upperTranslation == upperTranslation)
+    if (!qIsFinite(value) || mUpperTranslation == value)
         return;
-
-    m_upperTranslation = upperTranslation;
-    if (prismaticJoint()) {
-        prismaticJoint()->SetLimits(prismaticJoint()->GetLowerLimit(),
-                                    world()->toMeters(upperTranslation));
+    mUpperTranslation = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_SetLimits(joint(), world()->toMeters(qMin(mLowerTranslation, mUpperTranslation)),
+                                  world()->toMeters(qMax(mLowerTranslation, mUpperTranslation)));
+        wakeBodies();
     }
     emit upperTranslationChanged();
 }
 
-void Box2DPrismaticJoint::setMaxMotorForce(float maxMotorForce)
+void Box2DPrismaticJoint::setEnableMotor(bool value)
 {
-    if (m_maxMotorForce == maxMotorForce)
+    if (mEnableMotor == value)
         return;
-
-    m_maxMotorForce = maxMotorForce;
-    if (prismaticJoint())
-        prismaticJoint()->SetMaxMotorForce(maxMotorForce);
-    emit maxMotorForceChanged();
-}
-
-void Box2DPrismaticJoint::setMotorSpeed(float motorSpeed)
-{
-    if (m_motorSpeed == motorSpeed)
-        return;
-
-    m_motorSpeed = motorSpeed;
-    if (prismaticJoint())
-        prismaticJoint()->SetMotorSpeed(toRadians(motorSpeed));
-    emit motorSpeedChanged();
-}
-
-void Box2DPrismaticJoint::setEnableLimit(bool enableLimit)
-{
-    if (m_enableLimit == enableLimit)
-        return;
-
-    m_enableLimit = enableLimit;
-    if (prismaticJoint())
-        prismaticJoint()->EnableLimit(enableLimit);
-    emit enableLimitChanged();
-}
-
-void Box2DPrismaticJoint::setEnableMotor(bool enableMotor)
-{
-    if (m_enableMotor == enableMotor)
-        return;
-
-    m_enableMotor = enableMotor;
-    if (prismaticJoint())
-        prismaticJoint()->EnableMotor(enableMotor);
+    mEnableMotor = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_EnableMotor(joint(), value);
+        wakeBodies();
+    }
     emit enableMotorChanged();
 }
 
-void Box2DPrismaticJoint::setReferenceAngle(float referenceAngle)
+void Box2DPrismaticJoint::setMotorSpeed(float value)
 {
-    m_defaultReferenceAngle = false;
-
-    if (m_referenceAngle == referenceAngle)
+    if (!qIsFinite(value) || mMotorSpeed == value)
         return;
-
-    m_referenceAngle = referenceAngle;
-    emit referenceAngleChanged();
+    mMotorSpeed = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_SetTargetMotorSpeed(joint(), world()->toMeters(value));
+        wakeBodies();
+    }
+    emit motorSpeedChanged();
 }
 
-b2Joint *Box2DPrismaticJoint::createJoint()
+void Box2DPrismaticJoint::setMaxMotorForce(float value)
 {
-    b2PrismaticJointDef jointDef;
-    initializeJointDef(jointDef);
-
-    // Default localAnchorA to bodyA center
-    if (m_defaultLocalAnchorA)
-        jointDef.localAnchorA = jointDef.bodyA->GetLocalCenter();
-    else
-        jointDef.localAnchorA = world()->toMeters(m_localAnchorA);
-
-    // Default localAnchorB to the same world position as localAnchorA
-    if (m_defaultLocalAnchorB) {
-        b2Vec2 anchorA = jointDef.bodyA->GetWorldPoint(jointDef.localAnchorA);
-        jointDef.localAnchorB = jointDef.bodyB->GetLocalPoint(anchorA);
-    } else {
-        jointDef.localAnchorB = world()->toMeters(m_localAnchorB);
+    if (!qIsFinite(value) || value < 0 || mMaxMotorForce == value)
+        return;
+    mMaxMotorForce = value;
+    if (hasJoint()) {
+        b2PrismaticJoint_SetMaxMotorForce(joint(), value);
+        wakeBodies();
     }
-
-    jointDef.localAxisA = invertY(m_localAxisA);
-
-    if (m_defaultReferenceAngle) {
-        float angleA = jointDef.bodyA->GetAngle();
-        float angleB = jointDef.bodyB->GetAngle();
-        jointDef.referenceAngle = angleB - angleA;
-    } else {
-        jointDef.referenceAngle = toRadians(m_referenceAngle);
-    }
-
-    jointDef.enableLimit = m_enableLimit;
-    jointDef.lowerTranslation = world()->toMeters(m_lowerTranslation);
-    jointDef.upperTranslation = world()->toMeters(m_upperTranslation);
-    jointDef.enableMotor = m_enableMotor;
-    jointDef.maxMotorForce = m_maxMotorForce;
-    jointDef.motorSpeed = toRadians(m_motorSpeed);
-
-    return world()->world().CreateJoint(&jointDef);
+    emit maxMotorForceChanged();
 }
 
 float Box2DPrismaticJoint::getJointTranslation() const
 {
-    if (prismaticJoint())
-        return world()->toPixels(prismaticJoint()->GetJointTranslation());
-    return 0.0f;
+    return hasJoint() ? world()->toPixels(b2PrismaticJoint_GetCurrentTranslation(joint())) : 0;
 }
 
 float Box2DPrismaticJoint::getJointSpeed() const
 {
-    if (prismaticJoint())
-        return prismaticJoint()->GetJointSpeed();
-    return 0.0f;
+    return hasJoint() ? b2PrismaticJoint_GetCurrentSpeed(joint()) : 0;
+}
+
+b2JointId Box2DPrismaticJoint::createJoint()
+{
+    auto def = b2DefaultPrismaticJointDef();
+    initializeFrames(def.base);
+    def.base.localFrameA.q = b2MakeRotFromUnitVector(b2Normalize(invertY(mLocalAxisA)));
+    setReference(def.base, mDefaultReferenceAngle, mReferenceAngle);
+    def.enableLimit = mEnableLimit;
+    def.lowerTranslation = world()->toMeters(qMin(mLowerTranslation, mUpperTranslation));
+    def.upperTranslation = world()->toMeters(qMax(mLowerTranslation, mUpperTranslation));
+    def.enableMotor = mEnableMotor;
+    def.motorSpeed = world()->toMeters(mMotorSpeed);
+    def.maxMotorForce = mMaxMotorForce;
+    return b2CreatePrismaticJoint(world()->world(), &def);
 }

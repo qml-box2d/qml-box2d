@@ -25,9 +25,10 @@
 
 #include "box2draycast.h"
 
-#include "box2dbody.h"
 #include "box2dfixture.h"
 #include "box2dworld.h"
+
+#include <utility>
 
 Box2DRayCast::Box2DRayCast(QObject *parent) :
     QObject(parent),
@@ -35,20 +36,32 @@ Box2DRayCast::Box2DRayCast(QObject *parent) :
 {
 }
 
-float Box2DRayCast::ReportFixture(b2Fixture *fixture,
-                                    const b2Vec2 &point,
-                                    const b2Vec2 &normal,
-                                    float fraction)
+void Box2DRayCast::cast(Box2DWorld &world, b2Vec2 origin, b2Vec2 translation)
 {
-    mMaxFraction = -1.0f;
+    // Do not invoke QML while Box2D is traversing the broad phase.
+    struct Hit {
+        b2ShapeId shape;
+        b2Vec2 point;
+        b2Vec2 normal;
+        float fraction;
+    };
+    QList<Hit> hits;
+    auto collect = [](b2ShapeId shape, b2Pos point, b2Vec2 normal, float fraction, void *data) {
+        static_cast<QList<Hit> *>(data)->append({shape, point, normal, fraction});
+        return 1.0f;
+    };
+    b2World_CastRay(world.world(), origin, translation, b2DefaultQueryFilter(), collect, &hits);
 
-    Box2DFixture *box2dFixture = toBox2DFixture(fixture);
-    Box2DWorld *world = box2dFixture->getBody()->world();
-
-    emit fixtureReported(box2dFixture,
-                         world->toPixels(point),
-                         world->toPixels(normal),
-                         fraction);
-
-    return mMaxFraction;
+    float limit = 1;
+    for (const Hit &hit : std::as_const(hits)) {
+        auto *fixture = toBox2DFixture(hit.shape);
+        if (!fixture || hit.fraction > limit)
+            continue;
+        mMaxFraction = -1;
+        emit fixtureReported(fixture, world.toPixels(hit.point), invertY(hit.normal), hit.fraction);
+        if (mMaxFraction == 0)
+            break;
+        if (mMaxFraction > 0)
+            limit = qMin(limit, mMaxFraction);
+    }
 }

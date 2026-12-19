@@ -23,83 +23,38 @@
  * 3. This notice may not be removed or altered from any source distribution.
  */
 
-#ifndef BOX2FRICTIONJOINT_H
-#define BOX2FRICTIONJOINT_H
+#ifndef BOX2DFRICTIONJOINT_H
+#define BOX2DFRICTIONJOINT_H
 
 #include "box2djoint.h"
-#include <box2d/box2d.h>
 
-class Box2DFrictionJoint : public Box2DJoint
+class Box2DFrictionJoint : public Box2DAnchoredJoint
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(FrictionJoint)
 
-    Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
-    Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
     Q_PROPERTY(float maxForce READ maxForce WRITE setMaxForce NOTIFY maxForceChanged)
     Q_PROPERTY(float maxTorque READ maxTorque WRITE setMaxTorque NOTIFY maxTorqueChanged)
 
 public:
     explicit Box2DFrictionJoint(QObject *parent = nullptr);
 
-    QPointF localAnchorA() const;
-    void setLocalAnchorA(const QPointF &localAnchorA);
+    float maxForce() const { return mMaxForce; }
+    void setMaxForce(float value);
 
-    QPointF localAnchorB() const;
-    void setLocalAnchorB(const QPointF &localAnchorB);
-
-    float maxForce() const;
-    void setMaxForce(float maxForce);
-
-    float maxTorque() const;
-    void setMaxTorque(float maxTorque);
-
-    b2FrictionJoint *frictionJoint() const;
-
-    Q_INVOKABLE QPointF getReactionForce(float inv_dt) const;
-    Q_INVOKABLE float getReactionTorque(float inv_dt) const;
+    float maxTorque() const { return mMaxTorque; }
+    void setMaxTorque(float value);
 
 signals:
-    void localAnchorAChanged();
-    void localAnchorBChanged();
     void maxForceChanged();
     void maxTorqueChanged();
 
 protected:
-    b2Joint *createJoint() override;
+    b2JointId createJoint() override;
 
 private:
-    QPointF m_localAnchorA;
-    QPointF m_localAnchorB;
-    float m_maxForce;
-    float m_maxTorque;
-    bool m_defaultLocalAnchorA;
-    bool m_defaultLocalAnchorB;
+    float mMaxForce = 0;
+    float mMaxTorque = 0;
 };
 
-inline QPointF Box2DFrictionJoint::localAnchorA() const
-{
-    return m_localAnchorA;
-}
-
-inline QPointF Box2DFrictionJoint::localAnchorB() const
-{
-    return m_localAnchorB;
-}
-
-inline float Box2DFrictionJoint::maxForce() const
-{
-    return m_maxForce;
-}
-
-inline float Box2DFrictionJoint::maxTorque() const
-{
-    return m_maxTorque;
-}
-
-inline b2FrictionJoint *Box2DFrictionJoint::frictionJoint() const
-{
-    return static_cast<b2FrictionJoint*>(joint());
-}
-
-#endif // BOX2FRICTIONJOINT_H
+#endif // BOX2DFRICTIONJOINT_H

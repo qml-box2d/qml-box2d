@@ -1,5 +1,5 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Item {
@@ -15,7 +15,7 @@ Item {
     readonly property int jointPosY: (revoluteArea.height / 2) - (rodDiameter / 2) 
 
     function getJointAngle() {
-        return revolute.getJointAngle()
+        return revolute.getJointAngle() + revolute.referenceAngle
     }
 
     function getJointSpeed() {
@@ -37,7 +37,8 @@ Item {
     MouseJoint {
         id: mouseJoint
         bodyA: anchor
-        onCreated: setLinearStiffness(5, 0.8)
+        hertz: 5
+        dampingRatio: 0.8
         maxForce: 100
     }
 
@@ -136,8 +137,9 @@ Item {
         bodyB: rod.body
         localAnchorA: Qt.point(20,20)
         enableLimit: true
-        lowerAngle: 267
-        upperAngle: -87
+        referenceAngle: 90
+        lowerAngle: -177
+        upperAngle: 177
     }
 
     // Debug

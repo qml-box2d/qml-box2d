@@ -54,10 +54,6 @@ Window {
             path: "friction/main.qml"
         }
         ListElement {
-            name: "gear"
-            path: "gear/main.qml"
-        }
-        ListElement {
             name: "impulse"
             path: "impulse/impulse.qml"
         }
@@ -84,10 +80,6 @@ Window {
         ListElement {
             name: "prismatic"
             path: "prismatic/prismatic.qml"
-        }
-        ListElement {
-            name: "pulley"
-            path: "pulley/main.qml"
         }
         ListElement {
             name: "raycast"

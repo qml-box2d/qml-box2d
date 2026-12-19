@@ -1,5 +1,5 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import QtQuick.Controls
 import "../shared"
 
@@ -55,6 +55,8 @@ Rectangle {
     Component {
         id: jointComponent
         DistanceJoint {
+            enableSpring: true
+            enableLimit: true
             localAnchorA: Qt.point(10,10)
             localAnchorB: Qt.point(10,10)
             maxLength: lengthSlider.value

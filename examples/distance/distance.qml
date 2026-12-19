@@ -1,5 +1,5 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Item {
@@ -58,7 +58,9 @@ Item {
     Component {
         id: extraJoint
         DistanceJoint {
-            onCreated: setLinearStiffness(20, 0.5)
+            enableSpring: true
+            hertz: 20
+            dampingRatio: 0.5
             collideConnected: false
         }
     }
@@ -106,7 +108,9 @@ Item {
 
     DistanceJoint {
         id: joint
-        onCreated: setLinearStiffness(15, 0.5)
+        enableSpring: true
+        hertz: 15
+        dampingRatio: 0.5
         collideConnected: true
         bodyA: ball.body
         bodyB: square.body

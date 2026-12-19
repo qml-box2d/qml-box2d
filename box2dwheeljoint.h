@@ -28,128 +28,67 @@
 #define BOX2DWHEELJOINT_H
 
 #include "box2djoint.h"
-#include <box2d/box2d.h>
 
-class Box2DWheelJoint : public Box2DJoint
+class Box2DWheelJoint : public Box2DAnchoredJoint
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(WheelJoint)
 
-    Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
-    Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
     Q_PROPERTY(QPointF localAxisA READ localAxisA WRITE setLocalAxisA NOTIFY localAxisAChanged)
-    Q_PROPERTY(float damping READ damping WRITE setDamping NOTIFY dampingChanged)
-    Q_PROPERTY(float stiffness READ stiffness WRITE setStiffness NOTIFY stiffnessChanged)
-    Q_PROPERTY(float maxMotorTorque READ maxMotorTorque WRITE setMaxMotorTorque NOTIFY maxMotorTorqueChanged)
-    Q_PROPERTY(float motorSpeed READ motorSpeed WRITE setMotorSpeed NOTIFY motorSpeedChanged)
+    Q_PROPERTY(bool enableSpring READ enableSpring WRITE setEnableSpring NOTIFY enableSpringChanged)
+    Q_PROPERTY(float hertz READ hertz WRITE setHertz NOTIFY hertzChanged)
+    Q_PROPERTY(float dampingRatio READ dampingRatio WRITE setDampingRatio NOTIFY dampingRatioChanged)
     Q_PROPERTY(bool enableMotor READ enableMotor WRITE setEnableMotor NOTIFY enableMotorChanged)
+    Q_PROPERTY(float motorSpeed READ motorSpeed WRITE setMotorSpeed NOTIFY motorSpeedChanged)
+    Q_PROPERTY(float maxMotorTorque READ maxMotorTorque WRITE setMaxMotorTorque NOTIFY maxMotorTorqueChanged)
 
 public:
     explicit Box2DWheelJoint(QObject *parent = nullptr);
 
-    QPointF localAnchorA() const;
-    void setLocalAnchorA(const QPointF &localAnchorA);
+    QPointF localAxisA() const { return mLocalAxisA; }
+    void setLocalAxisA(QPointF value);
 
-    QPointF localAnchorB() const;
-    void setLocalAnchorB(const QPointF &localAnchorB);
+    bool enableSpring() const { return mEnableSpring; }
+    void setEnableSpring(bool value);
 
-    QPointF localAxisA() const;
-    void setLocalAxisA(const QPointF &localAxisA);
+    float hertz() const { return mHertz; }
+    void setHertz(float value);
 
-    bool enableMotor() const;
-    void setEnableMotor(bool enableMotor);
+    float dampingRatio() const { return mDampingRatio; }
+    void setDampingRatio(float value);
 
-    float maxMotorTorque() const;
-    void setMaxMotorTorque(float maxMotorTorque);
+    bool enableMotor() const { return mEnableMotor; }
+    void setEnableMotor(bool value);
 
-    float motorSpeed() const;
-    void setMotorSpeed(float motorSpeed);
+    float motorSpeed() const { return mMotorSpeed; }
+    void setMotorSpeed(float value);
 
-    float stiffness() const;
-    void setStiffness(float stiffness);
+    float maxMotorTorque() const { return mMaxMotorTorque; }
+    void setMaxMotorTorque(float value);
 
-    float damping() const;
-    void setDamping(float damping);
-
-    b2WheelJoint *wheelJoint() const;
-
-    Q_INVOKABLE void setLinearStiffness(float frequencyHz, float dampingRatio);
-    Q_INVOKABLE QPointF getReactionForce(float inv_dt) const;
-    Q_INVOKABLE float getReactionTorque(float inv_dt) const;
     Q_INVOKABLE float getJointTranslation() const;
     Q_INVOKABLE float getJointSpeed() const;
 
 signals:
-    void localAnchorAChanged();
-    void localAnchorBChanged();
     void localAxisAChanged();
+    void enableSpringChanged();
+    void hertzChanged();
+    void dampingRatioChanged();
     void enableMotorChanged();
-    void maxMotorTorqueChanged();
     void motorSpeedChanged();
-    void stiffnessChanged();
-    void dampingChanged();
+    void maxMotorTorqueChanged();
 
 protected:
-    b2Joint *createJoint() override;
+    b2JointId createJoint() override;
 
 private:
-    QPointF m_localAnchorA;
-    QPointF m_localAnchorB;
-    QPointF m_localAxisA;
-    bool m_enableMotor;
-    float m_maxMotorTorque;
-    float m_motorSpeed;
-    float m_stiffness;
-    float m_damping;
-
-    bool m_defaultLocalAnchorA;
-    bool m_defaultLocalAnchorB;
-    bool m_defaultLocalAxisA;
+    QPointF mLocalAxisA = {1, 0};
+    bool mEnableSpring = true;
+    float mHertz = 1;
+    float mDampingRatio = 0.7f;
+    bool mEnableMotor = false;
+    float mMotorSpeed = 0;
+    float mMaxMotorTorque = 0;
 };
-
-inline QPointF Box2DWheelJoint::localAnchorA() const
-{
-    return m_localAnchorA;
-}
-
-inline QPointF Box2DWheelJoint::localAnchorB() const
-{
-    return m_localAnchorB;
-}
-
-inline QPointF Box2DWheelJoint::localAxisA() const
-{
-    return m_localAxisA;
-}
-
-inline bool Box2DWheelJoint::enableMotor() const
-{
-    return m_enableMotor;
-}
-
-inline float Box2DWheelJoint::maxMotorTorque() const
-{
-    return m_maxMotorTorque;
-}
-
-inline float Box2DWheelJoint::motorSpeed() const
-{
-    return m_motorSpeed;
-}
-
-inline float Box2DWheelJoint::stiffness() const
-{
-    return m_stiffness;
-}
-
-inline float Box2DWheelJoint::damping() const
-{
-    return m_damping;
-}
-
-inline b2WheelJoint *Box2DWheelJoint::wheelJoint() const
-{
-    return static_cast<b2WheelJoint*>(joint());
-}
 
 #endif // BOX2DWHEELJOINT_H

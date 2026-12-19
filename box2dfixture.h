@@ -29,6 +29,7 @@
 #define BOX2DFIXTURE_H
 
 #include <QPointer>
+#include <QVarLengthArray>
 #include <QtQml/qqmlregistration.h>
 #include <QQuickItem>
 #include <QFlags>
@@ -47,6 +48,7 @@ class Box2DFixture : public QObject
     Q_PROPERTY(float density READ density WRITE setDensity NOTIFY densityChanged)
     Q_PROPERTY(float friction READ friction WRITE setFriction NOTIFY frictionChanged)
     Q_PROPERTY(float restitution READ restitution WRITE setRestitution NOTIFY restitutionChanged)
+    Q_PROPERTY(float tangentSpeed READ tangentSpeed WRITE setTangentSpeed NOTIFY tangentSpeedChanged)
     Q_PROPERTY(bool sensor READ isSensor WRITE setSensor NOTIFY sensorChanged)
     Q_PROPERTY(CategoryFlags categories READ categories WRITE setCategories NOTIFY categoriesChanged)
     Q_PROPERTY(CategoryFlags collidesWith READ collidesWith WRITE setCollidesWith NOTIFY collidesWithChanged)
@@ -75,6 +77,9 @@ public:
     float restitution() const;
     void setRestitution(float restitution);
 
+    float tangentSpeed() const { return mFixtureDef.material.tangentSpeed; }
+    void setTangentSpeed(float speed);
+
     bool isSensor() const;
     void setSensor(bool sensor);
 
@@ -89,7 +94,7 @@ public:
 
     void initialize(Box2DBody *body);
     void recreateFixture();
-    void nullifyFixture() { mFixture = nullptr; }
+    void nullifyFixture() { mShapes.clear(); mChain = {}; }
 
     Q_INVOKABLE Box2DBody *getBody() const;
 
@@ -97,6 +102,7 @@ signals:
     void densityChanged();
     void frictionChanged();
     void restitutionChanged();
+    void tangentSpeedChanged();
     void sensorChanged();
     void categoriesChanged();
     void collidesWithChanged();
@@ -104,12 +110,19 @@ signals:
 
     void beginContact(Box2DFixture *other);
     void endContact(Box2DFixture *other);
+    void hit(Box2DFixture *other, QPointF point, QPointF normal, float approachSpeed);
 
 protected:
-    virtual b2Shape *createShape() = 0;
+    virtual void createShape() = 0;
+    void destroyShape();
+    void updateMaterial();
+    void updateFilter();
 
-    b2Fixture *mFixture;
-    b2FixtureDef mFixtureDef;
+    void addShape(b2ShapeId shape);
+
+    QVarLengthArray<b2ShapeId, 1> mShapes;
+    b2ChainId mChain = {};
+    b2ShapeDef mFixtureDef = b2DefaultShapeDef();
     QPointer<Box2DBody> mBody;
 };
 
@@ -157,9 +170,7 @@ signals:
     void rotationChanged();
 
 protected:
-    void geometryChanged(const QRectF &newGeometry, const QRectF &oldGeometry);
-
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
     QPointF mPosition;
@@ -201,7 +212,7 @@ signals:
     void radiusChanged();
 
 protected:
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
     QPointF mPosition;
@@ -228,7 +239,7 @@ signals:
     void verticesChanged();
 
 protected:
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
     QVariantList mVertices;
@@ -267,7 +278,7 @@ signals:
     void nextVertexChanged();
 
 protected:
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
     QVariantList mVertices;
@@ -298,20 +309,18 @@ signals:
     void verticesChanged();
 
 protected:
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
     QVariantList mVertices;
 };
 
 
-/**
- * Convenience function to get the Box2DFixture wrapping a b2Fixture.
- */
-inline Box2DFixture *toBox2DFixture(b2Fixture *fixture)
+inline Box2DFixture *toBox2DFixture(b2ShapeId shape)
 {
-    return reinterpret_cast<Box2DFixture*>(fixture->GetUserData().pointer);
+    if (!b2Shape_IsValid(shape))
+        return nullptr;
+    return static_cast<Box2DFixture *>(b2Shape_GetUserData(shape));
 }
-
 
 #endif // BOX2DFIXTURE_H

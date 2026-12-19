@@ -1,5 +1,5 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Rectangle {
@@ -15,7 +15,8 @@ Rectangle {
     MouseJoint {
         id: mouseJoint
         bodyA: anchor
-        onCreated: setLinearStiffness(5, 0.8)
+        hertz: 5
+        dampingRatio: 0.8
         maxForce: 100
     }
 

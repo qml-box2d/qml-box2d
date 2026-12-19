@@ -25,182 +25,117 @@
 
 #include "box2ddistancejoint.h"
 
-#include "box2dworld.h"
 #include "box2dbody.h"
+#include "box2dworld.h"
 
 Box2DDistanceJoint::Box2DDistanceJoint(QObject *parent)
-    : Box2DJoint(DistanceJoint, parent)
-    , m_length(1.0f)
-    , m_minLength(0.0f)
-    , m_maxLength(b2_maxFloat)
-    , m_stiffness(0.0f)
-    , m_damping(0.0f)
-    , m_defaultLocalAnchorA(true)
-    , m_defaultLocalAnchorB(true)
-    , m_defaultLength(true)
+    : Box2DAnchoredJoint(DistanceJoint, parent)
 {
 }
 
-void Box2DDistanceJoint::setLocalAnchorA(const QPointF &localAnchorA)
+void Box2DDistanceJoint::setLength(float value)
 {
-    m_defaultLocalAnchorA = false;
-
-    if (m_localAnchorA == localAnchorA)
+    if (!qIsFinite(value) || value < 0 || (!mDefaultLength && mLength == value))
         return;
-
-    m_localAnchorA = localAnchorA;
-    emit localAnchorAChanged();
-}
-
-void Box2DDistanceJoint::setLocalAnchorB(const QPointF &localAnchorB)
-{
-    m_defaultLocalAnchorB = false;
-
-    if (m_localAnchorB == localAnchorB)
-        return;
-
-    m_localAnchorB = localAnchorB;
-    emit localAnchorBChanged();
-}
-
-void Box2DDistanceJoint::setLength(float length)
-{
-    if (!m_defaultLength && m_length == length)
-        return;
-
-    m_length = length;
-    m_defaultLength = false;
-    if (distanceJoint())
-        distanceJoint()->SetLength(world()->toMeters(length));
+    mDefaultLength = false;
+    mLength = value;
+    updateLength();
     emit lengthChanged();
 }
 
-void Box2DDistanceJoint::setMinLength(float minLength)
+void Box2DDistanceJoint::setMinLength(float value)
 {
-    if (m_minLength == minLength)
+    if (!qIsFinite(value) || value < 0 || mMinLength == value)
         return;
-
-    m_minLength = minLength;
-    updateLimits();
+    mMinLength = value;
+    updateLength();
     emit minLengthChanged();
 }
 
-void Box2DDistanceJoint::setMaxLength(float maxLength)
+void Box2DDistanceJoint::setMaxLength(float value)
 {
-    if (m_maxLength == maxLength)
+    if (!qIsFinite(value) || value < 0 || mMaxLength == value)
         return;
-
-    m_maxLength = maxLength;
-    updateLimits();
+    mMaxLength = value;
+    updateLength();
     emit maxLengthChanged();
 }
 
-float Box2DDistanceJoint::maxLengthMeters() const
+void Box2DDistanceJoint::setEnableSpring(bool value)
 {
-    // Preserve Box2D's sentinel for an unconstrained upper limit.
-    return m_maxLength == b2_maxFloat ? b2_maxFloat : world()->toMeters(m_maxLength);
-}
-
-static void resetImpulseAndWake(b2DistanceJoint *joint)
-{
-    // Box2D 2.4 keeps applying the old rod or spring impulse after the
-    // constraint is released. SetLength clears it without changing the limits.
-    joint->SetLength(joint->GetLength());
-    joint->GetBodyA()->SetAwake(true);
-    joint->GetBodyB()->SetAwake(true);
-}
-
-void Box2DDistanceJoint::updateLimits()
-{
-    if (auto joint = distanceJoint()) {
-        const float minimum = world()->toMeters(m_minLength);
-        const float maximum = b2Max(minimum, maxLengthMeters());
-
-        // Box2D clamps each limit against the other. Expand the range first.
-        if (minimum > joint->GetMaxLength()) {
-            joint->SetMaxLength(maximum);
-            joint->SetMinLength(minimum);
-        } else {
-            joint->SetMinLength(minimum);
-            joint->SetMaxLength(maximum);
-        }
-        resetImpulseAndWake(joint);
-    }
-}
-
-void Box2DDistanceJoint::setStiffness(float stiffness)
-{
-    if (m_stiffness == stiffness)
+    if (mEnableSpring == value)
         return;
-
-    m_stiffness = stiffness;
-    if (auto joint = distanceJoint()) {
-        joint->SetStiffness(stiffness);
-        resetImpulseAndWake(joint);
-    }
-    emit stiffnessChanged();
+    mEnableSpring = value;
+    updateLength();
+    emit enableSpringChanged();
 }
 
-void Box2DDistanceJoint::setDamping(float damping)
+void Box2DDistanceJoint::setEnableLimit(bool value)
 {
-    if (m_damping == damping)
+    if (mEnableLimit == value)
         return;
-
-    m_damping = damping;
-    if (distanceJoint())
-        distanceJoint()->SetDamping(damping);
-    emit dampingChanged();
+    mEnableLimit = value;
+    updateLength();
+    emit enableLimitChanged();
 }
 
-void Box2DDistanceJoint::setLinearStiffness(float frequencyHz, float dampingRatio)
+void Box2DDistanceJoint::setHertz(float value)
 {
-    applyStiffness(this, b2LinearStiffness, frequencyHz, dampingRatio);
+    if (!qIsFinite(value) || value < 0 || mHertz == value)
+        return;
+    mHertz = value;
+    updateLength();
+    emit hertzChanged();
 }
 
-b2Joint *Box2DDistanceJoint::createJoint()
+void Box2DDistanceJoint::setDampingRatio(float value)
 {
-    b2DistanceJointDef jointDef;
-    initializeJointDef(jointDef);
-
-    // Default to bodyA center
-    if (m_defaultLocalAnchorA)
-        jointDef.localAnchorA = jointDef.bodyA->GetLocalCenter();
-    else
-        jointDef.localAnchorA = world()->toMeters(m_localAnchorA);
-
-    // Default to bodyB center
-    if (m_defaultLocalAnchorB)
-        jointDef.localAnchorB = jointDef.bodyB->GetLocalCenter();
-    else
-        jointDef.localAnchorB = world()->toMeters(m_localAnchorB);
-
-    // Default to length between anchors
-    if (m_defaultLength) {
-        b2Vec2 a = jointDef.bodyA->GetWorldPoint(jointDef.localAnchorA);
-        b2Vec2 b = jointDef.bodyB->GetWorldPoint(jointDef.localAnchorB);
-        jointDef.length = (b - a).Length();
-    } else {
-        jointDef.length = world()->toMeters(m_length);
+    if (!qIsFinite(value) || value < 0 || mDampingRatio == value)
+        return;
+    mDampingRatio = value;
+    if (hasJoint()) {
+        b2DistanceJoint_SetSpringDampingRatio(joint(), value);
+        wakeBodies();
     }
-
-    jointDef.minLength = world()->toMeters(m_minLength);
-    jointDef.maxLength = maxLengthMeters();
-    jointDef.stiffness = m_stiffness;
-    jointDef.damping = m_damping;
-
-    return world()->world().CreateJoint(&jointDef);
+    emit dampingRatioChanged();
 }
 
-QPointF Box2DDistanceJoint::getReactionForce(float inv_dt) const
+void Box2DDistanceJoint::configureLength(b2DistanceJointDef &def) const
 {
-    if (distanceJoint())
-        return invertY(distanceJoint()->GetReactionForce(inv_dt));
-    return QPointF();
+    def.minLength = qMax(B2_LINEAR_SLOP, world()->toMeters(mMinLength));
+    def.maxLength = qMax(def.minLength, world()->toMeters(mMaxLength));
+    def.enableSpring = mEnableSpring;
+    def.enableLimit = mEnableLimit;
+    def.hertz = mHertz;
+    // Equal limits use the rigid solver, which reads the rest length.
+    def.length = mEnableSpring && mEnableLimit && def.minLength == def.maxLength
+            ? def.minLength : qMax(B2_LINEAR_SLOP, world()->toMeters(mLength));
 }
 
-float Box2DDistanceJoint::getReactionTorque(float inv_dt) const
+void Box2DDistanceJoint::updateLength()
 {
-    if (distanceJoint())
-        return distanceJoint()->GetReactionTorque(inv_dt);
-    return 0.0f;
+    if (!hasJoint())
+        return;
+    auto def = b2DefaultDistanceJointDef();
+    configureLength(def);
+    b2DistanceJoint_SetRestLength(joint(), def.length);
+    b2DistanceJoint_SetLimits(joint(), def.minLength, def.maxLength);
+    b2DistanceJoint_EnableLimit(joint(), def.enableLimit);
+    b2DistanceJoint_EnableSpring(joint(), def.enableSpring);
+    b2DistanceJoint_SetSpringHertz(joint(), def.hertz);
+    wakeBodies();
+}
+
+b2JointId Box2DDistanceJoint::createJoint()
+{
+    auto def = b2DefaultDistanceJointDef();
+    initializeFrames(def.base, Centers);
+    if (mDefaultLength) {
+        const auto a = b2Body_GetWorldPoint(def.base.bodyIdA, def.base.localFrameA.p);
+        const auto b = b2Body_GetWorldPoint(def.base.bodyIdB, def.base.localFrameB.p);
+        mLength = world()->toPixels(b2Distance(a, b));
+    }
+    configureLength(def);
+    def.dampingRatio = mDampingRatio;
+    return b2CreateDistanceJoint(world()->world(), &def);
 }

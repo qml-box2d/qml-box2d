@@ -35,7 +35,6 @@
 
 #include <box2d/box2d.h>
 
-class b2World;
 class Box2DBody;
 class Box2DWorld;
 
@@ -52,18 +51,15 @@ class Box2DJoint : public QObject, public QQmlParserStatus
     Q_PROPERTY(Box2DBody *bodyB READ bodyB WRITE setBodyB NOTIFY bodyBChanged)
 
 public:
-    enum JointType { // Matches b2JointType
+    enum JointType {
         UnknownJoint,
         RevoluteJoint,
         PrismaticJoint,
         DistanceJoint,
-        PulleyJoint,
         MouseJoint,
-        GearJoint,
         WheelJoint,
         WeldJoint,
         FrictionJoint,
-        RopeJoint,
         MotorJoint
     };
     Q_ENUM(JointType)
@@ -86,28 +82,20 @@ public:
 
     void nullifyJoint();
     Box2DWorld *world() const;
-    b2Joint *joint() const;
+    b2JointId joint() const { return mJoint; }
+    bool hasJoint() const { return B2_IS_NON_NULL(mJoint); }
+
+    Q_INVOKABLE QPointF getReactionForce() const;
+    Q_INVOKABLE float getReactionTorque() const;
 
     // QQmlParserStatus interface
     void classBegin() override {}
     void componentComplete() override;
 
 protected:
-    virtual b2Joint *createJoint() = 0;
+    virtual b2JointId createJoint() = 0;
     void initializeJointDef(b2JointDef &def);
-
-    template<typename Joint, typename Calculate>
-    static void applyStiffness(Joint *wrapper, Calculate calculate,
-                               float frequencyHz, float dampingRatio)
-    {
-        if (auto joint = wrapper->joint()) {
-            float stiffness, damping;
-            calculate(stiffness, damping, frequencyHz, dampingRatio,
-                      joint->GetBodyA(), joint->GetBodyB());
-            wrapper->setStiffness(stiffness);
-            wrapper->setDamping(damping);
-        }
-    }
+    void wakeBodies() const;
 
 signals:
     void collideConnectedChanged();
@@ -121,11 +109,10 @@ private:
     JointType mJointType;
     bool mCollideConnected;
     bool mComponentComplete;
-    bool mInitializePending;
     QPointer<Box2DBody> mBodyA;
     QPointer<Box2DBody> mBodyB;
     QPointer<Box2DWorld> mWorld;
-    b2Joint *mJoint;
+    b2JointId mJoint = {};
 };
 
 inline Box2DJoint::JointType Box2DJoint::jointType() const
@@ -138,24 +125,35 @@ inline bool Box2DJoint::collideConnected() const
     return mCollideConnected;
 }
 
-inline void Box2DJoint::nullifyJoint()
+class Box2DAnchoredJoint : public Box2DJoint
 {
-    mJoint = nullptr;
-}
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
+    Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
 
-inline b2Joint *Box2DJoint::joint() const
-{
-    return mJoint;
-}
+public:
+    using Box2DJoint::Box2DJoint;
 
+    QPointF localAnchorA() const { return mAnchorA; }
+    QPointF localAnchorB() const { return mAnchorB; }
+    void setLocalAnchorA(QPointF point);
+    void setLocalAnchorB(QPointF point);
 
-/**
- * Convenience function to get the Box2DJoint wrapping a b2Joint.
- */
-inline Box2DJoint *toBox2DJoint(b2Joint *joint)
-{
-    return reinterpret_cast<Box2DJoint*>(joint->GetUserData().pointer);
-}
+signals:
+    void localAnchorAChanged();
+    void localAnchorBChanged();
 
+protected:
+    enum AnchorMode { Coincident, Centers };
+    void initializeFrames(b2JointDef &def, AnchorMode mode = Coincident);
+    void setReference(b2JointDef &def, bool automatic, float degrees) const;
+
+private:
+    QPointF mAnchorA;
+    QPointF mAnchorB;
+    bool mDefaultAnchorA = true;
+    bool mDefaultAnchorB = true;
+};
 
 #endif // BOX2DJOINT_H

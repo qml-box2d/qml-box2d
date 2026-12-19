@@ -1,5 +1,5 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import QtQuick.Controls
 import "../shared"
 
@@ -205,7 +205,8 @@ Rectangle {
         enableMotor: true
         motorSpeed: body.k * body.speed
         maxMotorTorque: torqueSlider.value
-        onCreated: setLinearStiffness(10, 0.7)
+        hertz: 10
+        dampingRatio: 0.7
     }
 
     WheelJoint {
@@ -217,7 +218,8 @@ Rectangle {
         enableMotor: true
         motorSpeed: body.k * body.speed
         maxMotorTorque: torqueSlider.value
-        onCreated: setLinearStiffness(10, 0.7)
+        hertz: 10
+        dampingRatio: 0.7
     }
 
     Rectangle {

@@ -1,5 +1,5 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Rectangle {
@@ -71,9 +71,8 @@ Rectangle {
     Component {
         id: linkJoint
         WeldJoint {
-            readonly property real frequency: screen.crazy ? 15 : 0
-            onCreated: setAngularStiffness(frequency, 0.5)
-            onFrequencyChanged: setAngularStiffness(frequency, 0.5)
+            angularHertz: screen.crazy ? 15 : 0
+            angularDampingRatio: 0.5
         }
     }
 

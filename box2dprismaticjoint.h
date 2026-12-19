@@ -27,147 +27,74 @@
 #define BOX2DPRISMATICJOINT_H
 
 #include "box2djoint.h"
-#include <box2d/box2d.h>
 
-class Box2DPrismaticJoint : public Box2DJoint
+class Box2DPrismaticJoint : public Box2DAnchoredJoint
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(PrismaticJoint)
 
-    Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
-    Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
     Q_PROPERTY(QPointF localAxisA READ localAxisA WRITE setLocalAxisA NOTIFY localAxisAChanged)
     Q_PROPERTY(float referenceAngle READ referenceAngle WRITE setReferenceAngle NOTIFY referenceAngleChanged)
     Q_PROPERTY(bool enableLimit READ enableLimit WRITE setEnableLimit NOTIFY enableLimitChanged)
     Q_PROPERTY(float lowerTranslation READ lowerTranslation WRITE setLowerTranslation NOTIFY lowerTranslationChanged)
     Q_PROPERTY(float upperTranslation READ upperTranslation WRITE setUpperTranslation NOTIFY upperTranslationChanged)
     Q_PROPERTY(bool enableMotor READ enableMotor WRITE setEnableMotor NOTIFY enableMotorChanged)
-    Q_PROPERTY(float maxMotorForce READ maxMotorForce WRITE setMaxMotorForce NOTIFY maxMotorForceChanged)
     Q_PROPERTY(float motorSpeed READ motorSpeed WRITE setMotorSpeed NOTIFY motorSpeedChanged)
+    Q_PROPERTY(float maxMotorForce READ maxMotorForce WRITE setMaxMotorForce NOTIFY maxMotorForceChanged)
 
 public:
     explicit Box2DPrismaticJoint(QObject *parent = nullptr);
 
-    QPointF localAnchorA() const;
-    void setLocalAnchorA(const QPointF &localAnchorA);
+    QPointF localAxisA() const { return mLocalAxisA; }
+    void setLocalAxisA(QPointF value);
 
-    QPointF localAnchorB() const;
-    void setLocalAnchorB(const QPointF &localAnchorB);
+    float referenceAngle() const { return mReferenceAngle; }
+    void setReferenceAngle(float value);
 
-    QPointF localAxisA() const;
-    void setLocalAxisA(const QPointF &localAxisA);
+    bool enableLimit() const { return mEnableLimit; }
+    void setEnableLimit(bool value);
 
-    float referenceAngle() const;
-    void setReferenceAngle(float referenceAngle);
+    float lowerTranslation() const { return mLowerTranslation; }
+    void setLowerTranslation(float value);
 
-    bool enableLimit() const;
-    void setEnableLimit(bool enableLimit);
+    float upperTranslation() const { return mUpperTranslation; }
+    void setUpperTranslation(float value);
 
-    float lowerTranslation() const;
-    void setLowerTranslation(float lowerTranslation);
+    bool enableMotor() const { return mEnableMotor; }
+    void setEnableMotor(bool value);
 
-    float upperTranslation() const;
-    void setUpperTranslation(float upperTranslation);
+    float motorSpeed() const { return mMotorSpeed; }
+    void setMotorSpeed(float value);
 
-    bool enableMotor() const;
-    void setEnableMotor(bool enableMotor);
-
-    float maxMotorForce() const;
-    void setMaxMotorForce(float maxMotorForce);
-
-    float motorSpeed() const;
-    void setMotorSpeed(float motorSpeed);
+    float maxMotorForce() const { return mMaxMotorForce; }
+    void setMaxMotorForce(float value);
 
     Q_INVOKABLE float getJointTranslation() const;
     Q_INVOKABLE float getJointSpeed() const;
 
-    b2PrismaticJoint *prismaticJoint() const;
-
 signals:
-    void localAnchorAChanged();
-    void localAnchorBChanged();
     void localAxisAChanged();
     void referenceAngleChanged();
     void enableLimitChanged();
     void lowerTranslationChanged();
     void upperTranslationChanged();
     void enableMotorChanged();
-    void maxMotorForceChanged();
     void motorSpeedChanged();
+    void maxMotorForceChanged();
 
 protected:
-    b2Joint *createJoint() override;
+    b2JointId createJoint() override;
 
 private:
-    QPointF m_localAnchorA;
-    QPointF m_localAnchorB;
-    QPointF m_localAxisA;
-    float m_referenceAngle;
-    bool m_enableLimit;
-    float m_lowerTranslation;
-    float m_upperTranslation;
-    bool m_enableMotor;
-    float m_maxMotorForce;
-    float m_motorSpeed;
-
-    bool m_defaultLocalAnchorA;
-    bool m_defaultLocalAnchorB;
-    bool m_defaultReferenceAngle;
+    QPointF mLocalAxisA = {1, 0};
+    float mReferenceAngle = 0;
+    bool mDefaultReferenceAngle = true;
+    bool mEnableLimit = false;
+    float mLowerTranslation = 0;
+    float mUpperTranslation = 0;
+    bool mEnableMotor = false;
+    float mMotorSpeed = 0;
+    float mMaxMotorForce = 0;
 };
-
-inline QPointF Box2DPrismaticJoint::localAnchorA() const
-{
-    return m_localAnchorA;
-}
-
-inline QPointF Box2DPrismaticJoint::localAnchorB() const
-{
-    return m_localAnchorB;
-}
-
-inline QPointF Box2DPrismaticJoint::localAxisA() const
-{
-    return m_localAxisA;
-}
-
-inline float Box2DPrismaticJoint::referenceAngle() const
-{
-    return m_referenceAngle;
-}
-
-inline bool Box2DPrismaticJoint::enableLimit() const
-{
-    return m_enableLimit;
-}
-
-inline float Box2DPrismaticJoint::lowerTranslation() const
-{
-    return m_lowerTranslation;
-}
-
-inline float Box2DPrismaticJoint::upperTranslation() const
-{
-    return m_upperTranslation;
-}
-
-inline bool Box2DPrismaticJoint::enableMotor() const
-{
-    return m_enableMotor;
-}
-
-inline float Box2DPrismaticJoint::maxMotorForce() const
-{
-    return m_maxMotorForce;
-}
-
-inline float Box2DPrismaticJoint::motorSpeed() const
-{
-    return m_motorSpeed;
-}
-
-inline b2PrismaticJoint *Box2DPrismaticJoint::prismaticJoint() const
-{
-    return static_cast<b2PrismaticJoint*>(joint());
-}
 
 #endif // BOX2DPRISMATICJOINT_H

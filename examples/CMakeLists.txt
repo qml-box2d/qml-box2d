@@ -60,9 +60,6 @@ set(scene_files
     friction/Wall.qml
     friction/main.qml
 
-    gear/Wall.qml
-    gear/main.qml
-
     impulse/Ball.qml
     impulse/impulse.qml
 
@@ -85,9 +82,6 @@ set(scene_files
 
     prismatic/Square.qml
     prismatic/prismatic.qml
-
-    pulley/Wall.qml
-    pulley/main.qml
 
     raycast/Wall.qml
     raycast/main.qml

@@ -1,5 +1,5 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Rectangle {
@@ -27,7 +27,6 @@ Rectangle {
             property int colorIndex : 0
             property bool animateDeletion: false
 
-            property bool isBall: true
             density: 0.5
             friction: 1
             restitution: 0.2
@@ -51,18 +50,7 @@ Rectangle {
         }
     }
 
-    World {
-        id: physicsWorld
-
-        onPreSolve: contact => {
-            var targetA = contact.fixtureA.getBody().target;
-            var targetB = contact.fixtureB.getBody().target;
-            if (targetA.isBall && contact.fixtureB === topBeltFixture)
-                contact.tangentSpeed = -3.0;
-            else if (targetB.isBall && contact.fixtureA === topBeltFixture)
-                contact.tangentSpeed = 3.0;
-        }
-    }
+    World { id: physicsWorld }
 
     Item {
         id: physicsRoot
@@ -166,7 +154,7 @@ Rectangle {
             height: 5
             world: physicsWorld
             fixtures: Box {
-                id: topBeltFixture
+                tangentSpeed: 3
                 width: topBelt.width
                 height: topBelt.height
                 density: 0.5

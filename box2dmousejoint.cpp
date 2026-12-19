@@ -25,89 +25,73 @@
 
 #include "box2dmousejoint.h"
 
-#include "box2dworld.h"
 #include "box2dbody.h"
+#include "box2dworld.h"
 
 Box2DMouseJoint::Box2DMouseJoint(QObject *parent)
     : Box2DJoint(MouseJoint, parent)
-    , m_maxForce(0.0f)
-    , m_stiffness(0.0f)
-    , m_damping(0.0f)
 {
 }
 
-void Box2DMouseJoint::setDamping(float damping)
+void Box2DMouseJoint::setTarget(QPointF value)
 {
-    if (m_damping == damping)
+    if (mTarget == value)
         return;
-
-    m_damping = damping;
-    if (mouseJoint())
-        mouseJoint()->SetDamping(damping);
-    emit dampingChanged();
-}
-
-void Box2DMouseJoint::setStiffness(float stiffness)
-{
-    if (m_stiffness == stiffness)
-        return;
-
-    m_stiffness = stiffness;
-    if (mouseJoint())
-        mouseJoint()->SetStiffness(stiffness);
-    emit stiffnessChanged();
-}
-
-void Box2DMouseJoint::setMaxForce(float maxForce)
-{
-    if (m_maxForce == maxForce)
-        return;
-
-    m_maxForce = maxForce;
-    if (mouseJoint())
-        mouseJoint()->SetMaxForce(maxForce);
-    emit maxForceChanged();
-}
-
-void Box2DMouseJoint::setTarget(const QPointF &target)
-{
-    if (m_target == target)
-        return;
-
-    m_target = target;
-    if (mouseJoint())
-        mouseJoint()->SetTarget(world()->toMeters(target));
+    mTarget = value;
+    if (hasJoint()) {
+        auto frame = b2Joint_GetLocalFrameA(joint());
+        frame.p = b2Body_GetLocalPoint(bodyA()->body(), world()->toMeters(value));
+        b2Joint_SetLocalFrameA(joint(), frame);
+        wakeBodies();
+    }
     emit targetChanged();
 }
 
-void Box2DMouseJoint::setLinearStiffness(float frequencyHz, float dampingRatio)
+void Box2DMouseJoint::setMaxForce(float value)
 {
-    applyStiffness(this, b2LinearStiffness, frequencyHz, dampingRatio);
+    if (!qIsFinite(value) || value < 0 || mMaxForce == value)
+        return;
+    mMaxForce = value;
+    if (hasJoint()) {
+        b2MotorJoint_SetMaxSpringForce(joint(), value);
+        wakeBodies();
+    }
+    emit maxForceChanged();
 }
 
-b2Joint *Box2DMouseJoint::createJoint()
+void Box2DMouseJoint::setHertz(float value)
 {
-    b2MouseJointDef jointDef;
-    initializeJointDef(jointDef);
-
-    jointDef.target = world()->toMeters(m_target);
-    jointDef.maxForce = m_maxForce;
-    jointDef.stiffness = m_stiffness;
-    jointDef.damping = m_damping;
-
-    return world()->world().CreateJoint(&jointDef);
+    if (!qIsFinite(value) || value < 0 || mHertz == value)
+        return;
+    mHertz = value;
+    if (hasJoint()) {
+        b2MotorJoint_SetLinearHertz(joint(), value);
+        wakeBodies();
+    }
+    emit hertzChanged();
 }
 
-QPointF Box2DMouseJoint::getReactionForce(float inv_dt) const
+void Box2DMouseJoint::setDampingRatio(float value)
 {
-    if (mouseJoint())
-        return invertY(mouseJoint()->GetReactionForce(inv_dt));
-    return QPointF();
+    if (!qIsFinite(value) || value < 0 || mDampingRatio == value)
+        return;
+    mDampingRatio = value;
+    if (hasJoint()) {
+        b2MotorJoint_SetLinearDampingRatio(joint(), value);
+        wakeBodies();
+    }
+    emit dampingRatioChanged();
 }
 
-float Box2DMouseJoint::getReactionTorque(float inv_dt) const
+b2JointId Box2DMouseJoint::createJoint()
 {
-    if (mouseJoint())
-        return mouseJoint()->GetReactionTorque(inv_dt);
-    return 0.0f;
+    auto def = b2DefaultMotorJointDef();
+    initializeJointDef(def.base);
+    const auto point = world()->toMeters(mTarget);
+    def.base.localFrameA.p = b2Body_GetLocalPoint(def.base.bodyIdA, point);
+    def.base.localFrameB.p = b2Body_GetLocalPoint(def.base.bodyIdB, point);
+    def.linearHertz = mHertz;
+    def.linearDampingRatio = mDampingRatio;
+    def.maxSpringForce = mMaxForce;
+    return b2CreateMotorJoint(world()->world(), &def);
 }

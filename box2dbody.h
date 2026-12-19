@@ -117,7 +117,7 @@ public:
 
     QQmlListProperty<Box2DFixture> fixtures();
 
-    void synchronize();
+    void synchronize(b2Transform transform);
     void nullifyBody();
 
     Q_INVOKABLE void applyForce(const QPointF &force, const QPointF &point);
@@ -141,7 +141,7 @@ public:
     void classBegin() override;
     void componentComplete() override;
 
-    b2Body *body() const;
+    b2BodyId body() const;
 
     bool transformDirty() const;
     void updateTransform();
@@ -166,13 +166,15 @@ private:
     void onWorldPixelsPerMeterChanged();
 
     void createBody();
+    void destroyBody();
 
     QPointer<Box2DWorld> mWorld;
     QPointer<QQuickItem> mTarget;
-    b2Body *mBody;
-    b2BodyDef mBodyDef;
+    b2BodyId mBody = {};
+    b2BodyDef mBodyDef = b2DefaultBodyDef();
     bool mComponentComplete;
     bool mTransformDirty;
+    bool mSynchronizing = false;
     bool mCreatePending;
     QList<QPointer<Box2DFixture>> mFixtures;
 
@@ -205,22 +207,22 @@ inline Box2DBody::BodyType Box2DBody::bodyType() const
 
 inline bool Box2DBody::isBullet() const
 {
-    return mBodyDef.bullet;
+    return mBodyDef.isBullet;
 }
 
 inline bool Box2DBody::sleepingAllowed() const
 {
-    return mBodyDef.allowSleep;
+    return mBodyDef.enableSleep;
 }
 
 inline bool Box2DBody::fixedRotation() const
 {
-    return mBodyDef.fixedRotation;
+    return mBodyDef.motionLocks.angularZ;
 }
 
 inline bool Box2DBody::isEnabled() const
 {
-    return mBodyDef.enabled;
+    return mBodyDef.isEnabled;
 }
 
 inline float Box2DBody::gravityScale() const
@@ -228,7 +230,7 @@ inline float Box2DBody::gravityScale() const
     return mBodyDef.gravityScale;
 }
 
-inline b2Body *Box2DBody::body() const
+inline b2BodyId Box2DBody::body() const
 {
     return mBody;
 }
@@ -238,13 +240,5 @@ inline bool Box2DBody::transformDirty() const
     return mTarget && mTransformDirty;
 }
 
-
-/**
- * Convenience function to get the Box2DBody wrapping a b2Body.
- */
-inline Box2DBody *toBox2DBody(b2Body *body)
-{
-    return reinterpret_cast<Box2DBody*>(body->GetUserData().pointer);
-}
 
 #endif // BOX2DBODY_H

@@ -28,15 +28,12 @@
 #define BOX2DREVOLUTEJOINT_H
 
 #include "box2djoint.h"
-#include <box2d/box2d.h>
 
-class Box2DRevoluteJoint : public Box2DJoint
+class Box2DRevoluteJoint : public Box2DAnchoredJoint
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(RevoluteJoint)
 
-    Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
-    Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
     Q_PROPERTY(float referenceAngle READ referenceAngle WRITE setReferenceAngle NOTIFY referenceAngleChanged)
     Q_PROPERTY(bool enableLimit READ enableLimit WRITE setEnableLimit NOTIFY enableLimitChanged)
     Q_PROPERTY(float lowerAngle READ lowerAngle WRITE setLowerAngle NOTIFY lowerAngleChanged)
@@ -48,41 +45,31 @@ class Box2DRevoluteJoint : public Box2DJoint
 public:
     explicit Box2DRevoluteJoint(QObject *parent = nullptr);
 
-    QPointF localAnchorA() const;
-    void setLocalAnchorA(const QPointF &localAnchorA);
+    float referenceAngle() const { return mReferenceAngle; }
+    void setReferenceAngle(float value);
 
-    QPointF localAnchorB() const;
-    void setLocalAnchorB(const QPointF &localAnchorB);
+    bool enableLimit() const { return mEnableLimit; }
+    void setEnableLimit(bool value);
 
-    float referenceAngle() const;
-    void setReferenceAngle(float referenceAngle);
+    float lowerAngle() const { return mLowerAngle; }
+    void setLowerAngle(float value);
 
-    bool enableLimit() const;
-    void setEnableLimit(bool enableLimit);
+    float upperAngle() const { return mUpperAngle; }
+    void setUpperAngle(float value);
 
-    float lowerAngle() const;
-    void setLowerAngle(float lowerAngle);
+    bool enableMotor() const { return mEnableMotor; }
+    void setEnableMotor(bool value);
 
-    float upperAngle() const;
-    void setUpperAngle(float upperAngle);
+    float motorSpeed() const { return mMotorSpeed; }
+    void setMotorSpeed(float value);
 
-    bool enableMotor() const;
-    void setEnableMotor(bool enableMotor);
-
-    float motorSpeed() const;
-    void setMotorSpeed(float motorSpeed);
-
-    float maxMotorTorque() const;
-    void setMaxMotorTorque(float maxMotorTorque);
-
-    b2RevoluteJoint *revoluteJoint() const;
+    float maxMotorTorque() const { return mMaxMotorTorque; }
+    void setMaxMotorTorque(float value);
 
     Q_INVOKABLE float getJointAngle() const;
     Q_INVOKABLE float getJointSpeed() const;
 
 signals:
-    void localAnchorAChanged();
-    void localAnchorBChanged();
     void referenceAngleChanged();
     void enableLimitChanged();
     void lowerAngleChanged();
@@ -92,71 +79,17 @@ signals:
     void maxMotorTorqueChanged();
 
 protected:
-    b2Joint *createJoint() override;
+    b2JointId createJoint() override;
 
 private:
-    QPointF m_localAnchorA;
-    QPointF m_localAnchorB;
-    float m_referenceAngle;
-    bool m_enableLimit;
-    float m_lowerAngle;
-    float m_upperAngle;
-    bool m_enableMotor;
-    float m_motorSpeed;
-    float m_maxMotorTorque;
-    bool m_defaultLocalAnchorA;
-    bool m_defaultLocalAnchorB;
-    bool m_defaultReferenceAngle;
+    float mReferenceAngle = 0;
+    bool mDefaultReferenceAngle = true;
+    bool mEnableLimit = false;
+    float mLowerAngle = 0;
+    float mUpperAngle = 0;
+    bool mEnableMotor = false;
+    float mMotorSpeed = 0;
+    float mMaxMotorTorque = 0;
 };
-
-inline QPointF Box2DRevoluteJoint::localAnchorA() const
-{
-    return m_localAnchorA;
-}
-
-inline QPointF Box2DRevoluteJoint::localAnchorB() const
-{
-    return m_localAnchorB;
-}
-
-inline float Box2DRevoluteJoint::referenceAngle() const
-{
-    return m_referenceAngle;
-}
-
-inline float Box2DRevoluteJoint::lowerAngle() const
-{
-    return m_lowerAngle;
-}
-
-inline float Box2DRevoluteJoint::upperAngle() const
-{
-    return m_upperAngle;
-}
-
-inline float Box2DRevoluteJoint::maxMotorTorque() const
-{
-    return m_maxMotorTorque;
-}
-
-inline float Box2DRevoluteJoint::motorSpeed() const
-{
-    return m_motorSpeed;
-}
-
-inline bool Box2DRevoluteJoint::enableLimit() const
-{
-    return m_enableLimit;
-}
-
-inline bool Box2DRevoluteJoint::enableMotor() const
-{
-    return m_enableMotor;
-}
-
-inline b2RevoluteJoint *Box2DRevoluteJoint::revoluteJoint() const
-{
-    return static_cast<b2RevoluteJoint*>(joint());
-}
 
 #endif // BOX2DREVOLUTEJOINT_H

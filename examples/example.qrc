@@ -19,7 +19,6 @@
         <file>demolition/images/woodenbox.png</file>
         <file>fixtures/images/wall.jpg</file>
         <file>friction/images/wall.jpg</file>
-        <file>gear/images/wall.jpg</file>
         <file>monera/images/coral.png</file>
         <file>monera/images/coral2.png</file>
         <file>monera/images/fungus.png</file>
@@ -31,7 +30,6 @@
         <file>motorjoint/images/boat.png</file>
         <file>motorjoint/images/wave.png</file>
         <file>mouse/images/wall.jpg</file>
-        <file>pulley/images/wall.jpg</file>
         <file>raycast/images/wall.jpg</file>
         <file>rope/images/wall.jpg</file>
         <file>weld/images/wall.jpg</file>

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtTest
-import Box2D 2.0
+import Box2D 3.0
 
 Item {
     id: root
@@ -53,6 +53,8 @@ Item {
             }
             DistanceJoint {
                 id: joint
+                enableSpring: true
+                enableLimit: true
                 bodyA: anchor
                 bodyB: bob
                 localAnchorB: Qt.point(0, 0)
@@ -78,7 +80,8 @@ Item {
                 id: wheel
                 bodyA: anchor
                 bodyB: rotor
-                onCreated: setLinearStiffness(1, 0.5)
+                hertz: 1
+                dampingRatio: 0.5
             }
         }
     }
@@ -130,6 +133,22 @@ Item {
         }
     }
 
+    Component {
+        id: chainSensor
+        Chain {
+            sensor: true
+            vertices: [Qt.point(190, 60), Qt.point(60, 60), Qt.point(30, 40)]
+        }
+    }
+    Component {
+        id: extraPolygon
+        Polygon {
+            density: 1
+            vertices: [Qt.point(0, 0), Qt.point(10, 0), Qt.point(20, 0)]
+        }
+    }
+    Component { id: frictionJoint; FrictionJoint { maxForce: 1; maxTorque: 1 } }
+    Component { id: motorJoint; MotorJoint { maxForce: 100; maxTorque: 100 } }
     Component { id: extraWorld; World { running: false } }
     Component { id: extraBox; Box { width: 10; height: 10; density: 1 } }
     Component { id: extraTarget; Item {} }
@@ -140,6 +159,7 @@ Item {
             id: parentScene
             property alias world: physicsWorld
             property alias item: item
+            property alias anchor: obstacle
             property alias body: body
             property alias box: box
             property alias ray: ray
@@ -172,6 +192,7 @@ Item {
                 }
             }
             Body {
+                id: obstacle
                 world: physicsWorld
                 Box { x: 200; y: 50; width: 20; height: 20 }
             }
@@ -238,7 +259,152 @@ Item {
             const scene = createTemporaryObject(queryScene, root)
             scene.world.rayCast(scene.ray, Qt.point(0, 60), Qt.point(300, 60))
             compare(scene.hits, 1)
-            verify(scene.hitPoint.x === 100 || scene.hitPoint.x === 200)
+            verify(Math.abs(scene.hitPoint.x - 100) < 0.01 || Math.abs(scene.hitPoint.x - 200) < 0.01)
+            comparePoint(scene.normal, Qt.point(-1, 0), 0.001)
+        }
+
+        function test_chainSensor() {
+            const scene = createTemporaryObject(queryScene, root)
+            const chain = createTemporaryObject(chainSensor, scene) as Chain
+            scene.anchor.addFixture(chain)
+            scene.world.step()
+            compare(scene.begins, 1)
+            chain.collidesWith = Fixture.None
+            scene.world.step()
+            compare(scene.ends, 1)
+            chain.sensor = false
+            chain.collidesWith = Fixture.All
+            scene.item.y = 25
+            scene.body.linearVelocity = Qt.point(0, 3)
+            for (let i = 0; i < 30; ++i)
+                scene.world.step()
+            verify(scene.item.y <= 40.1)
+            compare(scene.begins, 2)
+        }
+
+        function test_rigidDistance() {
+            const scene = createTemporaryObject(distanceScene, root)
+            scene.joint.length = 30
+            scene.joint.enableSpring = false
+            for (let i = 0; i < 60; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.box.y, 30, 0.1)
+            scene.joint.enableSpring = true
+            for (let i = 0; i < 60; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.box.y, 40, 0.1)
+        }
+
+        function test_continuousRotation() {
+            const scene = createTemporaryObject(queryScene, root)
+            scene.body.angularVelocity = 180
+            for (let i = 0; i < 240; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.item.rotation, 720, 0.2)
+            scene.body.fixedRotation = true
+            scene.body.angularVelocity = 90
+            scene.world.step()
+            fuzzyCompare(scene.body.angularVelocity, 0, 0.01)
+        }
+
+        function test_invalidPolygon() {
+            const scene = createTemporaryObject(queryScene, root)
+            const polygon = createTemporaryObject(extraPolygon, scene) as Polygon
+            const mass = scene.body.getMass()
+            ignoreWarning("Polygon: cannot form a convex hull")
+            scene.body.addFixture(polygon)
+            compare(scene.body.getMass(), mass)
+            polygon.vertices = [Qt.point(0, 0), Qt.point(10, 0), Qt.point(0, 10)]
+            verify(scene.body.getMass() > mass)
+        }
+
+        function test_contactReentry() {
+            const scene = createTemporaryObject(queryScene, root)
+            let steps = 0
+            scene.world.stepped.connect(() => steps++)
+            scene.box.beginContact.connect(() => {
+                scene.world.step()
+                scene.body.world = null
+            })
+            scene.item.x = 185
+            scene.world.step()
+            compare(steps, 1)
+            compare(scene.begins, 1)
+            compare(scene.body.world, null)
+            scene.body.world = scene.world
+            scene.world.step()
+            compare(steps, 2)
+            compare(scene.begins, 2)
+        }
+
+        function test_hit() {
+            const scene = createTemporaryObject(queryScene, root)
+            let speed = 0
+            scene.box.hit.connect((other, point, normal, approachSpeed) => {
+                speed = approachSpeed
+                comparePoint(normal, Qt.point(1, 0), 0.01)
+                fuzzyCompare(point.x, 200, 1)
+            })
+            scene.body.linearVelocity = Qt.point(5, 0)
+            for (let i = 0; i < 60; ++i)
+                scene.world.step()
+            fuzzyCompare(speed, 5, 0.1)
+        }
+
+        function test_conveyor() {
+            const component = Qt.createComponent("../examples/contacts/main.qml")
+            const scene = createTemporaryObject(component, root)
+            const box = scene.createBox(200, 475)
+            box.world.running = false
+            for (let i = 0; i < 90; ++i)
+                box.world.step()
+            verify(box.x > 260)
+        }
+
+        function test_jointReattachment() {
+            const scene = createTemporaryObject(distanceScene, root)
+            const body = scene.joint.bodyB
+            const world = extraWorld.createObject(scene) as World
+            scene.joint.bodyA.world = null
+            body.world = world
+            scene.joint.bodyA.world = world
+            for (let i = 0; i < 120; ++i)
+                world.step()
+            fuzzyCompare(scene.box.y, 40, 0.1)
+
+            world.destroy()
+            tryVerify(() => body.world === null)
+            scene.joint.maxLength = 30
+            scene.joint.bodyA.world = scene.world
+            body.world = scene.world
+            for (let i = 0; i < 120; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.box.y, 30, 0.1)
+        }
+
+        function test_friction() {
+            const scene = createTemporaryObject(queryScene, root)
+            const joint = createTemporaryObject(frictionJoint, scene,
+                                                 {bodyA: scene.anchor, bodyB: scene.body})
+            scene.body.linearVelocity = Qt.point(1, 0)
+            scene.body.angularVelocity = 90
+            for (let i = 0; i < 60; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.body.linearVelocity.x, 0, 0.01)
+            fuzzyCompare(scene.body.angularVelocity, 0, 0.01)
+            verify(scene.item.x > 100 && scene.item.x < 130)
+        }
+
+        function test_motor() {
+            const scene = createTemporaryObject(queryScene, root)
+            const joint = createTemporaryObject(motorJoint, scene,
+                                                 {bodyA: scene.anchor, bodyB: scene.body})
+            joint.linearOffset = Qt.point(145, 75)
+            joint.angularOffset = 45
+            for (let i = 0; i < 90; ++i)
+                scene.world.step()
+            comparePoint(scene.body.toWorldPoint(Qt.point(0, 0)), Qt.point(145, 75), 0.1)
+            fuzzyCompare(scene.item.rotation, 45, 0.1)
         }
 
         function test_disableEventsDuringContact() {
@@ -328,10 +494,16 @@ Item {
             fuzzyCompare(scene.box.y, 40, 0.1)
             scene.joint.maxLength = 25
             scene.world.step()
+            verify(scene.box.y < 40)
+            for (let i = 0; i < 6; ++i)
+                scene.world.step()
             fuzzyCompare(scene.box.y, 25, 0.1)
             scene.joint.minLength = 60
             scene.joint.maxLength = 60
             scene.world.step()
+            verify(scene.box.y > 25)
+            for (let i = 0; i < 6; ++i)
+                scene.world.step()
             fuzzyCompare(scene.box.y, 60, 0.1)
         }
 
@@ -352,13 +524,13 @@ Item {
             const scene = createTemporaryObject(distanceScene, root)
             scene.joint.maxLength = 80
             scene.joint.length = 40
-            scene.joint.stiffness = 500
-            scene.joint.damping = 10
+            scene.joint.hertz = 12
+            scene.joint.dampingRatio = 0.5
             for (let i = 0; i < 120; ++i)
                 scene.world.step()
             fuzzyCompare(scene.box.y, 40, 0.1)
 
-            scene.joint.stiffness = 0
+            scene.joint.hertz = 0
             for (let i = 0; i < 120; ++i)
                 scene.world.step()
             fuzzyCompare(scene.box.y, 80, 0.1)
@@ -367,9 +539,8 @@ Item {
         function test_wheel() {
             const scene = createTemporaryObject(wheelScene, root)
             fuzzyCompare(scene.wheel.getJointSpeed(), -Math.PI / 2, 0.001)
-            const omega = 2 * Math.PI
-            fuzzyCompare(scene.wheel.stiffness, 2 * omega * omega, 0.001)
-            fuzzyCompare(scene.wheel.damping, 2 * omega, 0.001)
+            compare(scene.wheel.hertz, 1)
+            compare(scene.wheel.dampingRatio, 0.5)
         }
 
         function dynamicItems(scene) {

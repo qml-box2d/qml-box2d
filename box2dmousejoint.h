@@ -27,7 +27,6 @@
 #define BOX2DMOUSEJOINT_H
 
 #include "box2djoint.h"
-#include <box2d/box2d.h>
 
 class Box2DMouseJoint : public Box2DJoint
 {
@@ -36,69 +35,38 @@ class Box2DMouseJoint : public Box2DJoint
 
     Q_PROPERTY(QPointF target READ target WRITE setTarget NOTIFY targetChanged)
     Q_PROPERTY(float maxForce READ maxForce WRITE setMaxForce NOTIFY maxForceChanged)
-    Q_PROPERTY(float stiffness READ stiffness WRITE setStiffness NOTIFY stiffnessChanged)
-    Q_PROPERTY(float damping READ damping WRITE setDamping NOTIFY dampingChanged)
+    Q_PROPERTY(float hertz READ hertz WRITE setHertz NOTIFY hertzChanged)
+    Q_PROPERTY(float dampingRatio READ dampingRatio WRITE setDampingRatio NOTIFY dampingRatioChanged)
 
 public:
     explicit Box2DMouseJoint(QObject *parent = nullptr);
 
-    float damping() const;
-    void setDamping(float damping);
+    QPointF target() const { return mTarget; }
+    void setTarget(QPointF value);
 
-    float stiffness() const;
-    void setStiffness(float stiffness);
+    float maxForce() const { return mMaxForce; }
+    void setMaxForce(float value);
 
-    float maxForce() const;
-    void setMaxForce(float maxForce);
+    float hertz() const { return mHertz; }
+    void setHertz(float value);
 
-    QPointF target() const;
-    void setTarget(const QPointF &target);
-
-    Q_INVOKABLE void setLinearStiffness(float frequencyHz, float dampingRatio);
-    Q_INVOKABLE QPointF getReactionForce(float inv_dt) const;
-    Q_INVOKABLE float getReactionTorque(float inv_dt) const;
-
-    b2MouseJoint *mouseJoint() const;
+    float dampingRatio() const { return mDampingRatio; }
+    void setDampingRatio(float value);
 
 signals:
     void targetChanged();
     void maxForceChanged();
-    void stiffnessChanged();
-    void dampingChanged();
+    void hertzChanged();
+    void dampingRatioChanged();
 
 protected:
-    b2Joint *createJoint() override;
+    b2JointId createJoint() override;
 
 private:
-    QPointF m_target;
-    float m_maxForce;
-    float m_stiffness;
-    float m_damping;
+    QPointF mTarget = {};
+    float mMaxForce = 0;
+    float mHertz = 5;
+    float mDampingRatio = 0.8f;
 };
-
-inline float Box2DMouseJoint::damping() const
-{
-    return m_damping;
-}
-
-inline float Box2DMouseJoint::stiffness() const
-{
-    return m_stiffness;
-}
-
-inline float Box2DMouseJoint::maxForce() const
-{
-    return m_maxForce;
-}
-
-inline QPointF Box2DMouseJoint::target() const
-{
-    return m_target;
-}
-
-inline b2MouseJoint *Box2DMouseJoint::mouseJoint() const
-{
-    return static_cast<b2MouseJoint*>(joint());
-}
 
 #endif // BOX2DMOUSEJOINT_H
