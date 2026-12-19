@@ -32,6 +32,7 @@
 class Box2DPrismaticJoint : public Box2DJoint
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(PrismaticJoint)
 
     Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
     Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)

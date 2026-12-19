@@ -33,6 +33,7 @@
 class Box2DRevoluteJoint : public Box2DJoint
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(RevoluteJoint)
 
     Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
     Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)

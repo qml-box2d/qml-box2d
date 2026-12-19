@@ -27,63 +27,12 @@
 
 #include "box2dplugin.h"
 
-#include "box2dworld.h"
-#include "box2dbody.h"
-#include "box2ddebugdraw.h"
-#include "box2dfixture.h"
-#include "box2djoint.h"
-#include "box2ddistancejoint.h"
-#include "box2dprismaticjoint.h"
-#include "box2drevolutejoint.h"
-#include "box2dmotorjoint.h"
-#include "box2dweldjoint.h"
-#include "box2dpulleyjoint.h"
-#include "box2dfrictionjoint.h"
-#include "box2dwheeljoint.h"
-#include "box2dmousejoint.h"
-#include "box2dgearjoint.h"
-#include "box2dcontact.h"
-#include "box2draycast.h"
-
-const int versionMajor = 2;
-const int versionMinor = 0;
+void qml_register_types_Box2D();
 
 Box2DPlugin::Box2DPlugin(QObject *parent) :
-    QQmlExtensionPlugin(parent)
+    QQmlEngineExtensionPlugin(parent)
 {
-}
-
-void Box2DPlugin::registerTypes(const char *uri)
-{
-#if !defined(STATIC_PLUGIN_BOX2D)
-    Q_ASSERT(QLatin1String(uri) == QLatin1String("Box2D"));
-#endif
-
-    qmlRegisterType<Box2DWorld>(uri, versionMajor, versionMinor, "World");
-    qmlRegisterUncreatableType<Box2DProfile>(uri, versionMajor, versionMinor, "Profile",
-                                             QStringLiteral("Property group of World"));
-    qmlRegisterType<Box2DBody>(uri, versionMajor, versionMinor, "Body");
-    qmlRegisterUncreatableType<Box2DFixture>(uri, versionMajor, versionMinor, "Fixture",
-                                             QStringLiteral("Base type for Box, Circle etc."));
-    qmlRegisterType<Box2DBox>(uri, versionMajor, versionMinor, "Box");
-    qmlRegisterType<Box2DCircle>(uri, versionMajor, versionMinor, "Circle");
-    qmlRegisterType<Box2DPolygon>(uri, versionMajor, versionMinor, "Polygon");
-    qmlRegisterType<Box2DChain>(uri, versionMajor, versionMinor, "Chain");
-    qmlRegisterType<Box2DEdge>(uri, versionMajor, versionMinor, "Edge");
-    qmlRegisterType<Box2DDebugDraw>(uri, versionMajor, versionMinor, "DebugDraw");
-    qmlRegisterUncreatableType<Box2DJoint>(uri, versionMajor, versionMinor, "Joint",
-                                           QStringLiteral("Base type for DistanceJoint, RevoluteJoint etc."));
-    qmlRegisterType<Box2DDistanceJoint>(uri, versionMajor, versionMinor, "DistanceJoint");
-    qmlRegisterType<Box2DPrismaticJoint>(uri, versionMajor, versionMinor, "PrismaticJoint");
-    qmlRegisterType<Box2DRevoluteJoint>(uri, versionMajor, versionMinor, "RevoluteJoint");
-    qmlRegisterType<Box2DMotorJoint>(uri, versionMajor, versionMinor, "MotorJoint");
-    qmlRegisterType<Box2DWeldJoint>(uri, versionMajor, versionMinor, "WeldJoint");
-    qmlRegisterType<Box2DPulleyJoint>(uri, versionMajor, versionMinor, "PulleyJoint");
-    qmlRegisterType<Box2DFrictionJoint>(uri, versionMajor, versionMinor, "FrictionJoint");
-    qmlRegisterType<Box2DWheelJoint>(uri, versionMajor, versionMinor, "WheelJoint");
-    qmlRegisterType<Box2DMouseJoint>(uri, versionMajor, versionMinor, "MouseJoint");
-    qmlRegisterType<Box2DGearJoint>(uri, versionMajor, versionMinor, "GearJoint");
-    qmlRegisterType<Box2DRayCast>(uri, versionMajor, versionMinor, "RayCast");
-
-    qmlRegisterUncreatableType<Box2DContact>(uri, versionMajor, versionMinor, "Contact", QStringLiteral("Contact class"));
+    // Keep the generated registration unit when linking a static plugin.
+    auto volatile registration = &qml_register_types_Box2D;
+    Q_UNUSED(registration)
 }

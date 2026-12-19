@@ -31,6 +31,7 @@
 #ifndef BOX2DBODY_H
 #define BOX2DBODY_H
 
+#include <QtQml/qqmlregistration.h>
 #include <QQuickItem>
 #include <box2d/box2d.h>
 
@@ -43,6 +44,7 @@ class Box2DWorld;
 class Box2DBody : public QObject, public QQmlParserStatus
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(Body)
 
     Q_PROPERTY(Box2DWorld *world READ world WRITE setWorld NOTIFY worldChanged)
     Q_PROPERTY(QQuickItem *target READ target WRITE setTarget NOTIFY targetChanged)

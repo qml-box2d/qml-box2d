@@ -28,6 +28,7 @@
 #ifndef BOX2DWORLD_H
 #define BOX2DWORLD_H
 
+#include <QtQml/qqmlregistration.h>
 #include <QAbstractAnimation>
 #include <QQuickItem>
 
@@ -40,6 +41,9 @@ class Box2DWorld;
 class Box2DRayCast;
 class ContactListener;
 class StepDriver;
+
+Q_MOC_INCLUDE("box2dcontact.h")
+Q_MOC_INCLUDE("box2draycast.h")
 
 /**
  * Small utility class to synchronize the stepping with the framerate.
@@ -67,6 +71,8 @@ private:
 class Box2DProfile : public QObject
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(Profile)
+    QML_UNCREATABLE("Property group of World")
 
     Q_PROPERTY(float step READ step CONSTANT)
     Q_PROPERTY(float collide READ collide CONSTANT)
@@ -111,6 +117,7 @@ private:
 class Box2DWorld : public QObject, public QQmlParserStatus, b2DestructionListener
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(World)
 
     Q_PROPERTY(bool running READ isRunning WRITE setRunning NOTIFY runningChanged)
     Q_PROPERTY(float timeStep READ timeStep WRITE setTimeStep NOTIFY timeStepChanged)
@@ -415,7 +422,5 @@ inline float toRadians(float degrees)
     return -degrees * b2_pi / 180;
 }
 
-
-QML_DECLARE_TYPE(Box2DWorld)
 
 #endif // BOX2DWORLD_H

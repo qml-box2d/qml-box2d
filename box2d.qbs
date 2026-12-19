@@ -23,6 +23,9 @@ Project {
         Depends { name: "cpp" }
         Depends { name: "box2d" }
         Depends { name: "Qt"; versionAtLeast: "6.5"; submodules: ["core", "qml", "quick"]; }
+        Qt.qml.importName: "Box2D"
+        Qt.qml.importVersion: "2.0"
+        Qt.qml.typesFileName: "qmlbox2d.qmltypes"
         cpp.includePaths: ["external/box2d/include", "."]
 
         Group { qbs.install: true; fileTagsFilter: product.type;}

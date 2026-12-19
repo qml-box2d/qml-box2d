@@ -32,6 +32,7 @@
 class Box2DWeldJoint : public Box2DJoint
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(WeldJoint)
 
     Q_PROPERTY(float referenceAngle READ referenceAngle WRITE setReferenceAngle NOTIFY referenceAngleChanged)
     Q_PROPERTY(float stiffness READ stiffness WRITE setStiffness NOTIFY stiffnessChanged)

@@ -26,16 +26,19 @@
 #ifndef BOX2DRAYCAST_H
 #define BOX2DRAYCAST_H
 
+#include <QtQml/qqmlregistration.h>
 #include <QObject>
 #include <QPointF>
 
 #include <box2d/box2d.h>
 
 class Box2DFixture;
+Q_MOC_INCLUDE("box2dfixture.h")
 
 class Box2DRayCast : public QObject, public b2RayCastCallback
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(RayCast)
 
     Q_PROPERTY(float maxFraction READ maxFraction WRITE setMaxFraction)
 

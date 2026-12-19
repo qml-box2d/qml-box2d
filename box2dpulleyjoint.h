@@ -32,6 +32,7 @@
 class Box2DPulleyJoint : public Box2DJoint
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(PulleyJoint)
 
     Q_PROPERTY(QPointF groundAnchorA READ groundAnchorA WRITE setGroundAnchorA NOTIFY groundAnchorAChanged)
     Q_PROPERTY(QPointF groundAnchorB READ groundAnchorB WRITE setGroundAnchorB NOTIFY groundAnchorBChanged)

@@ -26,6 +26,7 @@
 #ifndef BOX2DCONTACT_H
 #define BOX2DCONTACT_H
 
+#include <QtQml/qqmlregistration.h>
 #include <QObject>
 #include <box2d/box2d.h>
 
@@ -34,6 +35,8 @@ class Box2DFixture;
 class Box2DContact : public QObject
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(Contact)
+    QML_UNCREATABLE("Contact class")
     Q_PROPERTY(bool enabled READ isEnabled WRITE setEnabled)
     Q_PROPERTY(Box2DFixture *fixtureA READ fixtureA)
     Q_PROPERTY(Box2DFixture *fixtureB READ fixtureB)

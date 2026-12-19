@@ -27,6 +27,7 @@
 #ifndef BOX2DJOINT_H
 #define BOX2DJOINT_H
 
+#include <QtQml/qqmlregistration.h>
 #include <QObject>
 #include <QPointF>
 #include <QQmlParserStatus>
@@ -40,6 +41,8 @@ class Box2DWorld;
 class Box2DJoint : public QObject, public QQmlParserStatus
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(Joint)
+    QML_UNCREATABLE("Base type for DistanceJoint, RevoluteJoint etc.")
     Q_INTERFACES(QQmlParserStatus)
 
     Q_PROPERTY(JointType jointType READ jointType CONSTANT)

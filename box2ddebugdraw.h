@@ -27,6 +27,7 @@
 #ifndef BOX2DDEBUGDRAW_H
 #define BOX2DDEBUGDRAW_H
 
+#include <QtQml/qqmlregistration.h>
 #include <QQuickItem>
 
 class Box2DWorld;
@@ -34,6 +35,7 @@ class Box2DWorld;
 class Box2DDebugDraw : public QQuickItem
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(DebugDraw)
 
     Q_PROPERTY(qreal axisScale READ axisScale WRITE setAxisScale NOTIFY axisScaleChanged)
     Q_PROPERTY(DebugFlag flags READ flags WRITE setFlags NOTIFY flagsChanged)
