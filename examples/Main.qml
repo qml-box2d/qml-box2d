@@ -110,6 +110,10 @@ Window {
             path: "raycast/main.qml"
         }
         ListElement {
+            name: "Replay"
+            path: "replay/main.qml"
+        }
+        ListElement {
             name: "Revolute"
             path: "revolute/revolute.qml"
         }
@@ -128,6 +132,10 @@ Window {
         ListElement {
             name: "Wheel"
             path: "wheel/main.qml"
+        }
+        ListElement {
+            name: "Wind tunnel"
+            path: "wind/main.qml"
         }
     }
 

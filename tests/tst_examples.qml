@@ -58,6 +58,42 @@ Item {
             verify(scene.atFlag, "land at the flag " + scene.characterX + " " + scene.characterY)
         }
 
+        function test_replay() {
+            const scene = loadScene("replay/main")
+            scene.playing = false
+            for (let i = 0; i < 10; ++i)
+                scene.advance()
+            const first = scene.world.getStateHash()
+            for (let i = 0; i < 20; ++i)
+                scene.advance()
+            scene.finish()
+            const finalState = scene.world.getStateHash()
+            compare(scene.playback.frameCount, 30)
+            scene.playback.seekFrame(10)
+            compare(scene.playback.getStateHash(), first)
+            scene.playback.seekFrame(30)
+            compare(scene.playback.getStateHash(), finalState)
+            scene.playback = null
+            scene.capture()
+            scene.advance()
+            verify(scene.saved.getStateHash() !== finalState)
+            compare(scene.world.getStateHash(), finalState)
+            scene.saved.restart()
+            compare(scene.saved.getStateHash(), finalState)
+        }
+
+        function test_wind() {
+            const scene = loadScene("wind/main")
+            advance(scene, 90)
+            verify(scene.wing.dx > 5)
+            verify(Math.abs(scene.wing.dy) > 2)
+            scene.liftFactor = 0
+            scene.windSpeed = -6
+            advance(scene, 300)
+            verify(scene.wing.dx < -5)
+            verify(Math.abs(scene.wing.dy) < 1)
+        }
+
         function test_winch() {
             const scene = loadScene("distance/distance")
             advance(scene, 2)

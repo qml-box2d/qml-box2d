@@ -90,6 +90,8 @@ set(scene_files
     raycast/Wall.qml
     raycast/main.qml
 
+    replay/main.qml
+
     revolute/revolute.qml
 
     revoluteplotangle/Revolute.qml
@@ -117,6 +119,8 @@ set(scene_files
 
     wheel/Wall.qml
     wheel/main.qml
+
+    wind/main.qml
 )
 
 # Scene-local types such as Wall and WoodenBox can have the same name.
