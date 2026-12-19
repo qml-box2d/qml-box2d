@@ -37,6 +37,7 @@
 #include <box2d/box2d.h>
 
 class Box2DBody;
+class Box2DWorld;
 Q_MOC_INCLUDE("box2dbody.h")
 
 class Box2DFixture : public QObject
@@ -275,6 +276,8 @@ public:
     float radius() const { return mRadius; }
     void setRadius(float value);
 
+    b2Capsule geometry(const Box2DWorld &world) const;
+
     QPointF point1() const { return mPoint1; }
     void setPoint1(QPointF value);
 
@@ -334,6 +337,7 @@ class Box2DChain : public Box2DFixture
     QML_NAMED_ELEMENT(Chain)
 
     Q_PROPERTY(QVariantList vertices READ vertices WRITE setVertices NOTIFY verticesChanged)
+    Q_PROPERTY(bool loose READ loose WRITE setLoose NOTIFY looseChanged)
     Q_PROPERTY(bool loop READ loop WRITE setLoop NOTIFY loopChanged)
     Q_PROPERTY(QPointF prevVertex READ prevVertex WRITE setPrevVertex NOTIFY prevVertexChanged)
     Q_PROPERTY(QPointF nextVertex READ nextVertex WRITE setNextVertex NOTIFY nextVertexChanged)
@@ -343,6 +347,9 @@ public:
 
     QVariantList vertices() const { return mVertices; }
     void setVertices(const QVariantList &vertices);
+
+    bool loose() const { return mLoose; }
+    void setLoose(bool loose);
 
     bool loop() const { return mLoop; }
     void setLoop(bool loop);
@@ -355,6 +362,7 @@ public:
 
 signals:
     void verticesChanged();
+    void looseChanged();
     void loopChanged();
     void prevVertexChanged();
     void nextVertexChanged();
@@ -366,6 +374,7 @@ private:
     QVariantList mVertices;
     QPointF mPrevVertex;
     QPointF mNextVertex;
+    bool mLoose = false;
     bool mLoop;
     bool mPrevVertexFlag;
     bool mNextVertexFlag;

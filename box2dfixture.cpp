@@ -482,13 +482,16 @@ void Box2DCapsule::setPoint2(QPointF value)
     emit point2Changed();
 }
 
+b2Capsule Box2DCapsule::geometry(const Box2DWorld &world) const
+{
+    return {world.toMeters(mPoint1), world.toMeters(mPoint2), world.toMeters(mRadius)};
+}
+
 void Box2DCapsule::createShape()
 {
     if (mRadius <= 0)
         return;
-    auto *world = mBody->world();
-    const b2Capsule capsule = {world->toMeters(mPoint1), world->toMeters(mPoint2),
-                               world->toMeters(mRadius)};
+    const auto capsule = geometry(*mBody->world());
     addShape(b2CreateCapsuleShape(mBody->body(), &mFixtureDef, &capsule));
 }
 
@@ -550,6 +553,15 @@ void Box2DChain::setVertices(const QVariantList &vertices)
     mVertices = vertices;
     recreateFixture();
     emit verticesChanged();
+}
+
+void Box2DChain::setLoose(bool loose)
+{
+    if (mLoose == loose)
+        return;
+    mLoose = loose;
+    recreateFixture();
+    emit looseChanged();
 }
 
 void Box2DChain::setLoop(bool loop)
@@ -635,7 +647,7 @@ void Box2DChain::createShape()
 
     // A native chain can trigger other sensors but cannot be a sensor
     // itself. In that case create its one-sided segments individually.
-    if (isSensor()) {
+    if (mLoose || isSensor()) {
         for (int i = 0; i < (mLoop ? count : count - 1); ++i) {
             b2ChainSegment segment = {};
             segment.ghost1 = i == 0 && !mLoop ? def.ghost1 : vertices[(i + count - 1) % count];

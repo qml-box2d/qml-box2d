@@ -36,6 +36,7 @@
 #include <QElapsedTimer>
 #include <QQmlInfo>
 #include <QScopedValueRollback>
+#include <limits>
 #include <utility>
 
 StepDriver::StepDriver(Box2DWorld *world)
@@ -596,6 +597,56 @@ QList<Box2DFixture *> Box2DWorld::overlapShape(QPointF origin, const QVariantLis
     if (B2_IS_NON_NULL(mWorld) && proxy.count > 0 && b2IsValidPos(toPosition(origin)))
         b2World_OverlapShape(mWorld, toPosition(origin), &proxy, queryFilter(filter), collectFixture, &result);
     return result;
+}
+
+float Box2DWorld::castMover(Box2DCapsule *capsule, QPointF position, QPointF delta, QVariantMap filter) const
+{
+    if (B2_IS_NULL(mWorld) || !capsule || toMeters(capsule->radius()) <= 2 * B2_LINEAR_SLOP
+        || !b2IsValidPos(toPosition(position)) || !b2IsValidVec2(toMeters(delta)))
+        return 0;
+    const auto mover = capsule->geometry(*this);
+    return b2World_CastMover(mWorld, toPosition(position), &mover, toMeters(delta), queryFilter(filter));
+}
+
+QVariantMap Box2DWorld::moveCapsule(Box2DCapsule *capsule, QPointF position, QPointF delta,
+                                    QVariantMap filter) const
+{
+    if (B2_IS_NULL(mWorld) || !capsule || toMeters(capsule->radius()) <= 2 * B2_LINEAR_SLOP
+        || !b2IsValidPos(toPosition(position)) || !b2IsValidVec2(toMeters(delta)))
+        return {};
+
+    const auto mover = capsule->geometry(*this);
+    const auto query = queryFilter(filter);
+    auto origin = toPosition(position);
+    const auto target = b2OffsetPos(origin, toMeters(delta));
+    struct Contacts {
+        QVarLengthArray<b2CollisionPlane> planes;
+        QList<Box2DFixture *> fixtures;
+    } contacts;
+    auto collect = [](b2ShapeId id, const b2PlaneResult *result, void *context) {
+        auto &contacts = *static_cast<Contacts *>(context);
+        contacts.planes.append({result->plane, std::numeric_limits<float>::max(), 0, true});
+        return collectFixture(id, &contacts.fixtures);
+    };
+
+    // Solve the remaining displacement against each new surface, then
+    // sweep the capsule again so it can slide around corners.
+    for (int i = 0; i < 5; ++i) {
+        contacts.planes.clear();
+        b2World_CollideMover(mWorld, origin, &mover, query, collect, &contacts);
+        const auto result = b2SolvePlanes(b2SubPos(target, origin), contacts.planes.data(), contacts.planes.size());
+        const float fraction = b2World_CastMover(mWorld, origin, &mover, result.delta, query);
+        const auto advance = b2MulSV(fraction, result.delta);
+        origin = b2OffsetPos(origin, advance);
+        if (b2LengthSquared(advance) < B2_LINEAR_SLOP * B2_LINEAR_SLOP)
+            break;
+    }
+    const auto clipped = b2ClipVector(toMeters(delta), contacts.planes.data(), contacts.planes.size());
+    return {
+        {QStringLiteral("position"), toPixels(origin)},
+        {QStringLiteral("clippedDelta"), toPixels(clipped)},
+        {QStringLiteral("fixtures"), QVariant::fromValue(contacts.fixtures)}
+    };
 }
 
 void Box2DWorld::explode(QPointF position, float radius, float impulsePerLength,

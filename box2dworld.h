@@ -43,10 +43,11 @@ class Box2DBody;
 class Box2DWorld;
 class Box2DRayCast;
 class Box2DReplay;
-Q_MOC_INCLUDE("box2dreplay.h")
 class Box2DFixture;
-Q_MOC_INCLUDE("box2dfixture.h")
+class Box2DCapsule;
 
+Q_MOC_INCLUDE("box2dreplay.h")
+Q_MOC_INCLUDE("box2dfixture.h")
 Q_MOC_INCLUDE("box2draycast.h")
 
 /**
@@ -232,6 +233,10 @@ public:
     Q_INVOKABLE QList<Box2DFixture *> overlapAABB(QRectF bounds, QVariantMap filter = {}) const;
     Q_INVOKABLE QList<Box2DFixture *> overlapShape(QPointF origin, const QVariantList &points,
                                                   float radius = 0, QVariantMap filter = {}) const;
+    Q_INVOKABLE float castMover(Box2DCapsule *capsule, QPointF position, QPointF delta,
+                                QVariantMap filter = {}) const;
+    Q_INVOKABLE QVariantMap moveCapsule(Box2DCapsule *capsule, QPointF position, QPointF delta,
+                                        QVariantMap filter = {}) const;
     Q_INVOKABLE void explode(QPointF position, float radius, float impulsePerLength,
                              float falloff = 0, QVariantMap filter = {});
     static Box2DWorld *defaultWorld();

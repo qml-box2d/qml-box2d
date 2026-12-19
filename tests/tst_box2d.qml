@@ -67,14 +67,17 @@ Item {
         id: wheelScene
         Item {
             property alias wheel: wheel
+            property alias world: physicsWorld
             World { id: physicsWorld; running: false; pixelsPerMeter: 50 }
             Body { id: anchor; world: physicsWorld }
-            Body {
-                id: rotor
-                world: physicsWorld
-                bodyType: Body.Dynamic
-                angularVelocity: 90
-                Box { width: 50; height: 50; density: 2 }
+            Item {
+                Body {
+                    id: rotor
+                    world: physicsWorld
+                    bodyType: Body.Dynamic
+                    angularVelocity: 90
+                    Box { width: 50; height: 50; density: 2 }
+                }
             }
             WheelJoint {
                 id: wheel
@@ -335,6 +338,20 @@ Item {
             verify(scene.body.linearVelocity.x > 0)
         }
 
+        function test_moveCapsule() {
+            const scene = createTemporaryObject(queryScene, root)
+            const capsule = createTemporaryObject(capsuleFixture, scene) as Capsule
+            const position = Qt.point(70, 40)
+            const delta = Qt.point(50, 10)
+            const fraction = scene.world.castMover(capsule, position, delta)
+            fuzzyCompare(fraction, 0.5, 0.01)
+            const result = scene.world.moveCapsule(capsule, position, delta)
+            comparePoint(result.position, Qt.point(95, 50), 0.5)
+            comparePoint(result.clippedDelta, Qt.point(0, 10), 0.1)
+            compare(result.fixtures[0], scene.box)
+            compare(scene.world.castMover(capsule, position, delta, {maskBits: 0}), 1)
+        }
+
         function test_capsule() {
             const scene = createTemporaryObject(queryScene, root)
             const capsule = createTemporaryObject(capsuleFixture, scene) as Capsule
@@ -447,7 +464,11 @@ Item {
             comparePoint(scene.normal, Qt.point(-1, 0), 0.001)
         }
 
-        function test_chainSensor() {
+        function test_chainSensor_data() {
+            return [{tag: "chain", loose: false}, {tag: "loose segments", loose: true}]
+        }
+
+        function test_chainSensor(data) {
             const scene = createTemporaryObject(queryScene, root)
             const chain = createTemporaryObject(chainSensor, scene) as Chain
             scene.anchor.addFixture(chain)
@@ -456,6 +477,7 @@ Item {
             chain.collidesWith = Fixture.None
             scene.world.step()
             compare(scene.ends, 1)
+            chain.loose = data.loose
             chain.sensor = false
             chain.collidesWith = Fixture.All
             scene.item.y = 25
@@ -770,6 +792,22 @@ Item {
             compare(scene.edge.collidesWith, 10)
         }
 
+        function test_debugReplay() {
+            const scene = createTemporaryObject(edgeScene, root)
+            const world = scene.draw.world
+            world.startRecording()
+            world.step()
+            world.rayCastClosest(Qt.point(40, 0), Qt.point(40, 80))
+            const replay = world.stopRecording()
+            scene.draw.replay = replay
+            scene.draw.flags = DebugDraw.Shape | DebugDraw.Queries
+            verify(replay.step())
+            verify(waitForRendering(scene))
+            const image = grabImage(scene)
+            const scale = scene.Screen.devicePixelRatio
+            verify(image.green(Math.floor(20.5 * scale), Math.floor(40.5 * scale)) > 200)
+        }
+
         function test_edgeEndpoints() {
             const scene = createTemporaryObject(edgeScene, root)
             verify(waitForRendering(scene))
@@ -836,6 +874,21 @@ Item {
             for (let i = 0; i < 120; ++i)
                 scene.world.step()
             fuzzyCompare(scene.box.y, 80, 0.1)
+        }
+
+        function test_wheelLimits() {
+            const scene = createTemporaryObject(wheelScene, root)
+            scene.world.gravity = Qt.point(10, 0)
+            scene.wheel.bodyB.angularVelocity = 0
+            scene.wheel.localAnchorA = Qt.point(25, 25)
+            scene.wheel.localAnchorB = Qt.point(25, 25)
+            scene.wheel.enableSpring = false
+            scene.wheel.lowerTranslation = -10
+            scene.wheel.upperTranslation = 20
+            scene.wheel.enableLimit = true
+            for (let i = 0; i < 60; ++i)
+                scene.world.step()
+            fuzzyCompare(scene.wheel.getJointTranslation(), 20, 0.1)
         }
 
         function test_wheel() {
