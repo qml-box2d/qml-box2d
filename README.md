@@ -54,8 +54,22 @@ Run the built example launcher from the repository root.
 
     ./build/bin/box2qml-examples
 
-The accelerometer, cannon and revolute plot examples also need the Qt Sensors,
-Qt Multimedia and Qt Charts QML modules, respectively.
+The launcher uses Qt Quick Controls. The accelerometer, cannon and revolute
+plot examples also need the Qt Sensors, Qt Multimedia and Qt Charts QML
+modules, respectively.
+
+Select a scene from the list. **Debug view** shows its physics geometry,
+and **Reset** reloads the scene with its original settings.
+
+* **Motor joint** switches the boat between spring and velocity control.
+* **Character** and **Kinematic** use the same course. Walk with the left
+  and right arrow keys and jump with Space or the on-screen controls.
+* **Filtering** lets you toggle a pair's collisions and drag a query circle
+  over the falling pieces. Select **Query green only** to test bit 64.
+* **Wind tunnel** compares a circle, capsule and box under the same wind.
+* **Replay** records automatically. Tap the blocks, stop recording and
+  drag the frame slider. Select **Live** and then **Snapshot live world**
+  to step an independent copy.
 
 ### Deployment
 
