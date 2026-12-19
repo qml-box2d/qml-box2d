@@ -309,6 +309,9 @@ signals:
 
 private:
     friend class Box2DBody;
+    friend class Box2DJoint;
+    friend class Box2DDebugDraw;
+    int mCharacterJointCount = 0;
     QList<QPointer<Box2DBody>> mBodies;
     b2WorldDef mWorldDef = b2DefaultWorldDef();
     b2WorldId mWorld;

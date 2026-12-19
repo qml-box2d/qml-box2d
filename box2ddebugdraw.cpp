@@ -376,7 +376,7 @@ Box2DDebugDraw::Box2DDebugDraw(QQuickItem *parent) :
     QQuickItem(parent),
     mWorld(nullptr),
     mAxisScale(0.5),
-    mFlags(Everything)
+    mFlags(Shape | Joint | AABB | Pair | CenterOfMass)
 {
     setFlag(QQuickItem::ItemHasContents, true);
     setWorld(Box2DWorld::defaultWorld());
@@ -456,7 +456,13 @@ QSGNode *Box2DDebugDraw::updatePaintNode(QSGNode *oldNode, QQuickItem::UpdatePai
     QSGTransformNode *root = new QSGTransformNode;
     DebugDraw debugDraw(root, mReplay ? mReplay->pixelsPerMeter() : mWorld->pixelsPerMeter());
     debugDraw.setAxisScale(mAxisScale);
-    debugDraw.draw(mFlags, mReplay ? mReplay->world() : mWorld->world(),
+    // Joint extras ask Box2D for torque on every joint. Its 3.2.0
+    // implementation asserts for mover and pogo joints. Replay worlds
+    // have no QML joint list to check, so omit extras there as well.
+    auto flags = mFlags;
+    if (mReplay || mWorld->mCharacterJointCount > 0)
+        flags.setFlag(JointExtras, false);
+    debugDraw.draw(flags, mReplay ? mReplay->world() : mWorld->world(),
                    mReplay ? mReplay->replay() : nullptr);
     return root;
 }

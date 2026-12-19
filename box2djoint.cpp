@@ -43,8 +43,10 @@ Box2DJoint::Box2DJoint(JointType jointType, QObject *parent) :
 
 Box2DJoint::~Box2DJoint()
 {
-    if (hasJoint())
+    if (hasJoint()) {
         b2DestroyJoint(mJoint);
+        nullifyJoint();
+    }
 }
 
 Box2DBody *Box2DJoint::bodyA() const
@@ -129,6 +131,8 @@ void Box2DJoint::initialize()
     mWorld = mBodyA->world();
     mJoint = createJoint();
     if (hasJoint()) {
+        if (isCharacterJoint())
+            ++mWorld->mCharacterJointCount;
         wakeBodies();
         emit created();
     }
@@ -142,6 +146,8 @@ void Box2DJoint::componentComplete()
 
 void Box2DJoint::nullifyJoint()
 {
+    if (hasJoint() && isCharacterJoint())
+        --mWorld->mCharacterJointCount;
     mJoint = {};
     mWorld = nullptr;
 }
@@ -172,7 +178,8 @@ QPointF Box2DJoint::getReactionForce() const
 
 float Box2DJoint::getReactionTorque() const
 {
-    return hasJoint() ? b2Joint_GetConstraintTorque(mJoint) : 0;
+    // Box2D 3.2.0 omits mover and pogo joints from the torque switch.
+    return hasJoint() && !isCharacterJoint() ? b2Joint_GetConstraintTorque(mJoint) : 0;
 }
 
 void Box2DAnchoredJoint::setLocalAnchorA(QPointF point)
@@ -292,14 +299,14 @@ void Box2DJoint::setDrawScale(float value)
 
 float Box2DJoint::getLinearSeparation() const
 {
-    if (mJointType == MoverJoint || mJointType == PogoJoint)
+    if (isCharacterJoint())
         return 0;
     return hasJoint() ? world()->toPixels(b2Joint_GetLinearSeparation(joint())) : 0;
 }
 
 float Box2DJoint::getAngularSeparation() const
 {
-    if (mJointType == MoverJoint || mJointType == PogoJoint)
+    if (isCharacterJoint())
         return 0;
     return hasJoint() ? toDegrees(b2Joint_GetAngularSeparation(joint())) : 0;
 }

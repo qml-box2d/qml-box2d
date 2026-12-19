@@ -150,6 +150,7 @@ Item {
             vertices: [Qt.point(0, 0), Qt.point(10, 0), Qt.point(20, 0)]
         }
     }
+    Component { id: debugScene; DebugDraw { width: 300; height: 150; flags: DebugDraw.Everything } }
     Component { id: moverJoint; MoverJoint {} }
     Component { id: filterJoint; FilterJoint {} }
     Component { id: pogoJoint; PogoJoint {} }
@@ -790,6 +791,25 @@ Item {
             compare(scene.edge.categories, 5)
             scene.edge.collidesWith = Fixture.Category2 | Fixture.Category4
             compare(scene.edge.collidesWith, 10)
+        }
+
+        function test_characterDebugDraw() {
+            const scene = createTemporaryObject(queryScene, root)
+            const draw = createTemporaryObject(debugScene, scene, {world: scene.world}) as DebugDraw
+            const mover = createTemporaryObject(moverJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body
+            }) as MoverJoint
+            const pogo = createTemporaryObject(pogoJoint, scene, {
+                bodyA: scene.anchor, bodyB: scene.body
+            }) as PogoJoint
+            scene.world.step()
+            compare(mover.getReactionTorque(), 0)
+            compare(pogo.getReactionTorque(), 0)
+            verify(waitForRendering(draw))
+            mover.bodyB = null
+            pogo.bodyB = null
+            scene.world.step()
+            verify(waitForRendering(draw))
         }
 
         function test_debugReplay() {

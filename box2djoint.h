@@ -137,6 +137,8 @@ signals:
     void created();
 
 private:
+    bool isCharacterJoint() const { return mJointType == MoverJoint || mJointType == PogoJoint; }
+
     float mForceThreshold = FLT_MAX;
     float mTorqueThreshold = FLT_MAX;
     float mConstraintHertz = 60;
