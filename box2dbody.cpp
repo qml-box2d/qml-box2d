@@ -34,6 +34,7 @@
 #include "box2dfixture.h"
 #include "box2djoint.h"
 #include "box2dworld.h"
+#include <QQmlInfo>
 #include <QScopedValueRollback>
 
 #include <utility>
@@ -129,6 +130,112 @@ void Box2DBody::setSleepingAllowed(bool sleepingAllowed)
         b2Body_EnableSleeping(mBody, sleepingAllowed);
 
     emit sleepingAllowedChanged();
+}
+
+void Box2DBody::setFixedX(bool value)
+{
+    if (fixedX() == value)
+        return;
+    mBodyDef.motionLocks.linearX = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetMotionLocks(mBody, mBodyDef.motionLocks);
+    emit fixedXChanged();
+}
+
+void Box2DBody::setFixedY(bool value)
+{
+    if (fixedY() == value)
+        return;
+    mBodyDef.motionLocks.linearY = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetMotionLocks(mBody, mBodyDef.motionLocks);
+    emit fixedYChanged();
+}
+
+void Box2DBody::setSleepThreshold(float value)
+{
+    if (!qIsFinite(value) || value < 0 || sleepThreshold() == value)
+        return;
+    mBodyDef.sleepThreshold = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetSleepThreshold(mBody, value);
+    emit sleepThresholdChanged();
+}
+
+void Box2DBody::setSafetyFactor(float value)
+{
+    if (!qIsFinite(value) || value < 0 || safetyFactor() == value)
+        return;
+    mBodyDef.safetyFactor = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetSafetyFactor(mBody, value);
+    emit safetyFactorChanged();
+}
+
+void Box2DBody::setEnableContactRecycling(bool value)
+{
+    if (enableContactRecycling() == value)
+        return;
+    mBodyDef.enableContactRecycling = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_EnableContactRecycling(mBody, value);
+    emit enableContactRecyclingChanged();
+}
+
+void Box2DBody::setAllowFastRotation(bool value)
+{
+    if (allowFastRotation() == value)
+        return;
+    if (B2_IS_NON_NULL(mBody)) {
+        qmlWarning(this) << "Set allowFastRotation before creating the body";
+        return;
+    }
+    mBodyDef.allowFastRotation = value;
+    emit allowFastRotationChanged();
+}
+
+void Box2DBody::applyLinearImpulseToCenter(QPointF impulse, bool wake)
+{
+    if (B2_IS_NON_NULL(mBody) && b2IsValidVec2(invertY(impulse)))
+        b2Body_ApplyLinearImpulseToCenter(mBody, invertY(impulse), wake);
+}
+
+void Box2DBody::clearForces()
+{
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_ClearForces(mBody);
+}
+
+void Box2DBody::wakeTouching()
+{
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_WakeTouching(mBody);
+}
+
+void Box2DBody::setTargetTransform(QPointF position, float angle, float timeStep, bool wake)
+{
+    if (B2_IS_NULL(mBody) || !qIsFinite(angle) || !qIsFinite(timeStep) || timeStep <= 0)
+        return;
+    const b2WorldTransform target = {mWorld->toMeters(position), b2MakeRot(toRadians(angle))};
+    if (b2IsValidWorldTransform(target))
+        b2Body_SetTargetTransform(mBody, target, timeStep, wake);
+}
+
+QRectF Box2DBody::getBounds() const
+{
+    if (B2_IS_NULL(mBody))
+        return {};
+    const auto bounds = b2Body_ComputeBounds(mBody);
+    return QRectF(mWorld->toPixels(bounds.lowerBound), mWorld->toPixels(bounds.upperBound)).normalized();
+}
+
+void Box2DBody::setMassData(float mass, QPointF center, float inertia)
+{
+    if (B2_IS_NULL(mBody) || !qIsFinite(mass) || mass < 0 || !qIsFinite(inertia) || inertia < 0)
+        return;
+    const auto localCenter = mWorld->toMeters(center);
+    if (b2IsValidVec2(localCenter))
+        b2Body_SetMassData(mBody, {mass, localCenter, inertia});
 }
 
 void Box2DBody::setFixedRotation(bool fixedRotation)

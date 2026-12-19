@@ -152,6 +152,16 @@ Item {
     Component { id: pogoJoint; PogoJoint {} }
     Component { id: prismaticJoint; PrismaticJoint {} }
     Component { id: revoluteJoint; RevoluteJoint {} }
+    Component {
+        id: capsuleFixture
+        Capsule {
+            point1: Qt.point(0, 0)
+            point2: Qt.point(0, 30)
+            radius: 5
+            density: 1
+        }
+    }
+
     Component { id: motorJoint; MotorJoint {} }
     Component { id: extraWorld; World { running: false } }
     Component { id: extraBox; Box { width: 10; height: 10; density: 1 } }
@@ -219,6 +229,60 @@ Item {
         function comparePoint(actual, expected, tolerance) {
             fuzzyCompare(actual.x, expected.x, tolerance)
             fuzzyCompare(actual.y, expected.y, tolerance)
+        }
+
+        function test_capsule() {
+            const scene = createTemporaryObject(queryScene, root)
+            const capsule = createTemporaryObject(capsuleFixture, scene) as Capsule
+            scene.body.addFixture(capsule)
+            verify(capsule.contains(Qt.point(100, 46)))
+            verify(!capsule.contains(Qt.point(100, 44)))
+            comparePoint(capsule.closestPoint(Qt.point(100, 90)), Qt.point(100, 85), 0.01)
+            capsule.point2 = Qt.point(0, 50)
+            verify(capsule.contains(Qt.point(100, 90)))
+            scene.box.radius = 8
+            verify(!scene.box.contains(Qt.point(101, 51)))
+            verify(scene.box.contains(Qt.point(101, 60)))
+        }
+
+        function test_sensorOverlaps() {
+            const scene = createTemporaryObject(queryScene, root)
+            scene.box.sensor = true
+            scene.item.x = 185
+            scene.world.step()
+            const visitors = scene.box.sensorOverlaps()
+            compare(visitors.length, 1)
+            compare(visitors[0].getBody(), scene.anchor)
+            scene.item.x = 100
+            scene.world.step()
+            compare(scene.box.sensorOverlaps().length, 0)
+        }
+
+        function test_motionLocks() {
+            const scene = createTemporaryObject(queryScene, root)
+            const body = scene.body
+            body.fixedX = true
+            body.applyLinearImpulseToCenter(Qt.point(1, 1))
+            scene.world.step()
+            fuzzyCompare(scene.item.x, 100, 0.01)
+            verify(scene.item.y > 50)
+            body.fixedX = false
+            body.fixedY = true
+            body.linearVelocity = Qt.point(0, 0)
+            const y = scene.item.y
+            scene.box.applyWind(Qt.point(10, 0), 1, 0)
+            scene.world.step()
+            verify(scene.item.x > 100)
+            fuzzyCompare(scene.item.y, y, 0.01)
+            verify(body.getBounds().width >= 20)
+        }
+
+        function test_targetTransform() {
+            const scene = createTemporaryObject(queryScene, root)
+            scene.body.bodyType = Body.Kinematic
+            scene.body.setTargetTransform(Qt.point(115, 40), 0, scene.world.timeStep)
+            scene.world.step()
+            comparePoint(scene.body.toWorldPoint(Qt.point(0, 0)), Qt.point(115, 40), 0.01)
         }
 
         function test_coordinates() {

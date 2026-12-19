@@ -65,6 +65,13 @@ class Box2DBody : public QObject, public QQmlParserStatus
     Q_INTERFACES(QQmlParserStatus)
     Q_CLASSINFO("DefaultProperty", "fixtures")
 
+    Q_PROPERTY(bool fixedX READ fixedX WRITE setFixedX NOTIFY fixedXChanged)
+    Q_PROPERTY(bool fixedY READ fixedY WRITE setFixedY NOTIFY fixedYChanged)
+    Q_PROPERTY(float sleepThreshold READ sleepThreshold WRITE setSleepThreshold NOTIFY sleepThresholdChanged)
+    Q_PROPERTY(float safetyFactor READ safetyFactor WRITE setSafetyFactor NOTIFY safetyFactorChanged)
+    Q_PROPERTY(bool enableContactRecycling READ enableContactRecycling WRITE setEnableContactRecycling NOTIFY enableContactRecyclingChanged)
+    Q_PROPERTY(bool allowFastRotation READ allowFastRotation WRITE setAllowFastRotation NOTIFY allowFastRotationChanged)
+
 public:
     enum BodyType {
         Static = 0,
@@ -146,7 +153,38 @@ public:
     bool transformDirty() const;
     void updateTransform();
 
+    bool fixedX() const { return mBodyDef.motionLocks.linearX; }
+    void setFixedX(bool value);
+
+    bool fixedY() const { return mBodyDef.motionLocks.linearY; }
+    void setFixedY(bool value);
+
+    float sleepThreshold() const { return mBodyDef.sleepThreshold; }
+    void setSleepThreshold(float value);
+
+    float safetyFactor() const { return mBodyDef.safetyFactor; }
+    void setSafetyFactor(float value);
+
+    bool enableContactRecycling() const { return mBodyDef.enableContactRecycling; }
+    void setEnableContactRecycling(bool value);
+
+    bool allowFastRotation() const { return mBodyDef.allowFastRotation; }
+    void setAllowFastRotation(bool value);
+
+    Q_INVOKABLE void applyLinearImpulseToCenter(QPointF impulse, bool wake = true);
+    Q_INVOKABLE void clearForces();
+    Q_INVOKABLE void wakeTouching();
+    Q_INVOKABLE void setTargetTransform(QPointF position, float angle, float timeStep, bool wake = true);
+    Q_INVOKABLE QRectF getBounds() const;
+    Q_INVOKABLE void setMassData(float mass, QPointF center, float inertia);
+
 signals:
+    void fixedXChanged();
+    void fixedYChanged();
+    void sleepThresholdChanged();
+    void safetyFactorChanged();
+    void enableContactRecyclingChanged();
+    void allowFastRotationChanged();
     void worldChanged();
     void targetChanged();
     void linearDampingChanged();

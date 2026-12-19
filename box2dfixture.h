@@ -54,6 +54,11 @@ class Box2DFixture : public QObject
     Q_PROPERTY(CategoryFlags collidesWith READ collidesWith WRITE setCollidesWith NOTIFY collidesWithChanged)
     Q_PROPERTY(int groupIndex READ groupIndex WRITE setGroupIndex NOTIFY groupIndexChanged)
 
+    Q_PROPERTY(float rollingResistance READ rollingResistance WRITE setRollingResistance NOTIFY rollingResistanceChanged)
+    Q_PROPERTY(bool enableSensorEvents READ enableSensorEvents WRITE setEnableSensorEvents NOTIFY enableSensorEventsChanged)
+    Q_PROPERTY(bool enableContactEvents READ enableContactEvents WRITE setEnableContactEvents NOTIFY enableContactEventsChanged)
+    Q_PROPERTY(bool enableHitEvents READ enableHitEvents WRITE setEnableHitEvents NOTIFY enableHitEventsChanged)
+
 public:
     explicit Box2DFixture(QObject *parent = nullptr);
     ~Box2DFixture() override;
@@ -98,7 +103,28 @@ public:
 
     Q_INVOKABLE Box2DBody *getBody() const;
 
+    float rollingResistance() const { return mFixtureDef.material.rollingResistance; }
+    void setRollingResistance(float value);
+
+    bool enableSensorEvents() const { return mFixtureDef.enableSensorEvents; }
+    void setEnableSensorEvents(bool value);
+
+    bool enableContactEvents() const { return mFixtureDef.enableContactEvents; }
+    void setEnableContactEvents(bool value);
+
+    bool enableHitEvents() const { return mFixtureDef.enableHitEvents; }
+    void setEnableHitEvents(bool value);
+
+    Q_INVOKABLE void applyWind(QPointF wind, float drag, float lift, bool wake = true);
+    Q_INVOKABLE bool contains(QPointF point) const;
+    Q_INVOKABLE QPointF closestPoint(QPointF point) const;
+    Q_INVOKABLE QList<Box2DFixture *> sensorOverlaps() const;
+
 signals:
+    void rollingResistanceChanged();
+    void enableSensorEventsChanged();
+    void enableContactEventsChanged();
+    void enableHitEventsChanged();
     void densityChanged();
     void frictionChanged();
     void restitutionChanged();
@@ -139,6 +165,8 @@ class Box2DBox : public Box2DFixture
     Q_PROPERTY(qreal height READ height WRITE setHeight NOTIFY heightChanged)
     Q_PROPERTY(qreal rotation READ rotation WRITE setRotation NOTIFY rotationChanged)
 
+    Q_PROPERTY(float radius READ radius WRITE setRadius NOTIFY radiusChanged)
+
 public:
     explicit Box2DBox(QQuickItem *parent = nullptr)
         : Box2DFixture(parent)
@@ -162,7 +190,11 @@ public:
     qreal rotation() const { return mRotation; }
     void setRotation(qreal rotation);
 
+    float radius() const { return mRadius; }
+    void setRadius(float value);
+
 signals:
+    void radiusChanged();
     void xChanged();
     void yChanged();
     void widthChanged();
@@ -173,6 +205,7 @@ protected:
     void createShape() override;
 
 private:
+    float mRadius = 0;
     QPointF mPosition;
     QSizeF mSize;
     qreal mRotation;
@@ -220,12 +253,49 @@ private:
 };
 
 
+class Box2DCapsule : public Box2DFixture
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(Capsule)
+
+    Q_PROPERTY(float radius READ radius WRITE setRadius NOTIFY radiusChanged)
+    Q_PROPERTY(QPointF point1 READ point1 WRITE setPoint1 NOTIFY point1Changed)
+    Q_PROPERTY(QPointF point2 READ point2 WRITE setPoint2 NOTIFY point2Changed)
+
+public:
+    using Box2DFixture::Box2DFixture;
+
+    float radius() const { return mRadius; }
+    void setRadius(float value);
+
+    QPointF point1() const { return mPoint1; }
+    void setPoint1(QPointF value);
+
+    QPointF point2() const { return mPoint2; }
+    void setPoint2(QPointF value);
+
+signals:
+    void radiusChanged();
+    void point1Changed();
+    void point2Changed();
+
+protected:
+    void createShape() override;
+
+private:
+    float mRadius = 0;
+    QPointF mPoint1;
+    QPointF mPoint2;
+};
+
 class Box2DPolygon : public Box2DFixture
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(Polygon)
 
     Q_PROPERTY(QVariantList vertices READ vertices WRITE setVertices NOTIFY verticesChanged)
+
+    Q_PROPERTY(float radius READ radius WRITE setRadius NOTIFY radiusChanged)
 
 public:
     explicit Box2DPolygon(QQuickItem *parent = nullptr) :
@@ -235,13 +305,18 @@ public:
     QVariantList vertices() const { return mVertices; }
     void setVertices(const QVariantList &vertices);
 
+    float radius() const { return mRadius; }
+    void setRadius(float value);
+
 signals:
+    void radiusChanged();
     void verticesChanged();
 
 protected:
     void createShape() override;
 
 private:
+    float mRadius = 0;
     QVariantList mVertices;
 };
 

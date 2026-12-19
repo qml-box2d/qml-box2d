@@ -49,7 +49,14 @@ public:
         AABB = 4,
         Pair = 8,
         CenterOfMass = 16,
-        Everything = 31
+        ChainNormals = 32,
+        JointExtras = 64,
+        GraphColors = 128,
+        ContactNormals = 256,
+        ContactForces = 512,
+        FrictionForces = 1024,
+        Islands = 2048,
+        Everything = 4095
     };
     Q_ENUM(DebugFlag)
     Q_DECLARE_FLAGS(DebugFlags, DebugFlag)

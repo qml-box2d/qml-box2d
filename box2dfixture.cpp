@@ -32,6 +32,7 @@
 
 #include <QDebug>
 
+#include <limits>
 #include <utility>
 
 Box2DFixture::Box2DFixture(QObject *parent) :
@@ -78,6 +79,94 @@ void Box2DFixture::updateFilter()
 {
     for (auto shape : std::as_const(mShapes))
         b2Shape_SetFilter(shape, mFixtureDef.filter);
+}
+
+void Box2DFixture::setRollingResistance(float value)
+{
+    if (!qIsFinite(value) || value < 0 || rollingResistance() == value)
+        return;
+    mFixtureDef.material.rollingResistance = value;
+    updateMaterial();
+    emit rollingResistanceChanged();
+}
+
+void Box2DFixture::setEnableSensorEvents(bool value)
+{
+    if (enableSensorEvents() == value)
+        return;
+    mFixtureDef.enableSensorEvents = value;
+    for (auto shape : std::as_const(mShapes))
+        b2Shape_EnableSensorEvents(shape, value);
+    emit enableSensorEventsChanged();
+}
+
+void Box2DFixture::setEnableContactEvents(bool value)
+{
+    if (enableContactEvents() == value)
+        return;
+    mFixtureDef.enableContactEvents = value;
+    for (auto shape : std::as_const(mShapes))
+        b2Shape_EnableContactEvents(shape, value);
+    emit enableContactEventsChanged();
+}
+
+void Box2DFixture::setEnableHitEvents(bool value)
+{
+    if (enableHitEvents() == value)
+        return;
+    mFixtureDef.enableHitEvents = value;
+    for (auto shape : std::as_const(mShapes))
+        b2Shape_EnableHitEvents(shape, value);
+    emit enableHitEventsChanged();
+}
+
+void Box2DFixture::applyWind(QPointF wind, float drag, float lift, bool wake)
+{
+    if (!b2IsValidVec2(invertY(wind)) || !qIsFinite(drag) || !qIsFinite(lift))
+        return;
+    for (auto shape : std::as_const(mShapes))
+        b2Shape_ApplyWind(shape, invertY(wind), drag, lift, wake);
+}
+
+bool Box2DFixture::contains(QPointF point) const
+{
+    for (auto shape : mShapes) {
+        if (b2Shape_TestPoint(shape, mBody->world()->toMeters(point)))
+            return true;
+    }
+    return false;
+}
+
+QPointF Box2DFixture::closestPoint(QPointF point) const
+{
+    QPointF closest;
+    qreal minimum = std::numeric_limits<qreal>::max();
+    for (auto shape : mShapes) {
+        auto *world = mBody->world();
+        const auto candidate = world->toPixels(b2Shape_GetClosestPoint(shape, world->toMeters(point)));
+        const auto delta = candidate - point;
+        const auto distance = QPointF::dotProduct(delta, delta);
+        if (distance < minimum) {
+            closest = candidate;
+            minimum = distance;
+        }
+    }
+    return closest;
+}
+
+QList<Box2DFixture *> Box2DFixture::sensorOverlaps() const
+{
+    QList<Box2DFixture *> result;
+    for (auto shape : mShapes) {
+        QVarLengthArray<b2ShapeId> ids(b2Shape_GetSensorCapacity(shape));
+        const int count = b2Shape_GetSensorData(shape, ids.data(), ids.size());
+        for (int i = 0; i < count; ++i) {
+            auto *fixture = toBox2DFixture(ids[i]);
+            if (fixture && !result.contains(fixture))
+                result.append(fixture);
+        }
+    }
+    return result;
 }
 
 void Box2DFixture::setTangentSpeed(float speed)
@@ -263,6 +352,15 @@ void Box2DBox::setRotation(qreal rotation)
     emit rotationChanged();
 }
 
+void Box2DBox::setRadius(float value)
+{
+    if (!qIsFinite(value) || value < 0 || radius() == value)
+        return;
+    mRadius = value;
+    recreateFixture();
+    emit radiusChanged();
+}
+
 void Box2DBox::createShape()
 {
     const qreal halfWidth = width() * 0.5;
@@ -274,9 +372,11 @@ void Box2DBox::createShape()
         return;
 
     auto *world = mBody->world();
-    const auto box = b2MakeOffsetBox(qMax(world->toMeters(halfWidth), B2_LINEAR_SLOP),
-                                     qMax(world->toMeters(halfHeight), B2_LINEAR_SLOP),
-                                     world->toMeters(center), b2MakeRot(toRadians(rotation())));
+    const float hx = qMax(world->toMeters(halfWidth), B2_LINEAR_SLOP);
+    const float hy = qMax(world->toMeters(halfHeight), B2_LINEAR_SLOP);
+    const float radius = qMin(world->toMeters(mRadius), qMin(hx, hy) - B2_LINEAR_SLOP);
+    const auto box = b2MakeOffsetRoundedBox(hx - radius, hy - radius, world->toMeters(center),
+                                            b2MakeRot(toRadians(rotation())), radius);
     addShape(b2CreatePolygonShape(mBody->body(), &mFixtureDef, &box));
 }
 
@@ -322,6 +422,43 @@ void Box2DCircle::createShape()
 
 //=================== POLYGON =======================
 
+void Box2DCapsule::setRadius(float value)
+{
+    if (!qIsFinite(value) || value < 0 || radius() == value)
+        return;
+    mRadius = value;
+    recreateFixture();
+    emit radiusChanged();
+}
+
+void Box2DCapsule::setPoint1(QPointF value)
+{
+    if (!b2IsValidVec2(invertY(value)) || point1() == value)
+        return;
+    mPoint1 = value;
+    recreateFixture();
+    emit point1Changed();
+}
+
+void Box2DCapsule::setPoint2(QPointF value)
+{
+    if (!b2IsValidVec2(invertY(value)) || point2() == value)
+        return;
+    mPoint2 = value;
+    recreateFixture();
+    emit point2Changed();
+}
+
+void Box2DCapsule::createShape()
+{
+    if (mRadius <= 0)
+        return;
+    auto *world = mBody->world();
+    const b2Capsule capsule = {world->toMeters(mPoint1), world->toMeters(mPoint2),
+                               world->toMeters(mRadius)};
+    addShape(b2CreateCapsuleShape(mBody->body(), &mFixtureDef, &capsule));
+}
+
 void Box2DPolygon::setVertices(const QVariantList &vertices)
 {
     if (vertices == mVertices)
@@ -330,6 +467,15 @@ void Box2DPolygon::setVertices(const QVariantList &vertices)
     mVertices = vertices;
     recreateFixture();
     emit verticesChanged();
+}
+
+void Box2DPolygon::setRadius(float value)
+{
+    if (!qIsFinite(value) || value < 0 || radius() == value)
+        return;
+    mRadius = value;
+    recreateFixture();
+    emit radiusChanged();
 }
 
 void Box2DPolygon::createShape()
@@ -349,7 +495,7 @@ void Box2DPolygon::createShape()
         qWarning() << "Polygon: cannot form a convex hull";
         return;
     }
-    const auto polygon = b2MakePolygon(&hull, 0);
+    const auto polygon = b2MakePolygon(&hull, mBody->world()->toMeters(mRadius));
     addShape(b2CreatePolygonShape(mBody->body(), &mFixtureDef, &polygon));
 }
 
@@ -433,7 +579,7 @@ void Box2DChain::createShape()
     def.isLoop = mLoop;
     def.filter = mFixtureDef.filter;
     def.userData = this;
-    def.enableSensorEvents = true;
+    def.enableSensorEvents = enableSensorEvents();
     def.materials = &mFixtureDef.material;
     def.materialCount = 1;
     if (mLoop) {
@@ -473,8 +619,8 @@ void Box2DChain::createShape()
     mShapes.resize(b2Chain_GetSegmentCount(mChain));
     b2Chain_GetSegments(mChain, mShapes.data(), mShapes.size());
     for (auto segment : std::as_const(mShapes)) {
-        b2Shape_EnableContactEvents(segment, true);
-        b2Shape_EnableHitEvents(segment, true);
+        b2Shape_EnableContactEvents(segment, enableContactEvents());
+        b2Shape_EnableHitEvents(segment, enableHitEvents());
     }
 }
 

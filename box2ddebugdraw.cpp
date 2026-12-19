@@ -38,6 +38,9 @@
 #include <QSGFlatColorMaterial>
 #include <QSGSimpleRectNode>
 #include <QtCore/qmath.h>
+#include <QVarLengthArray>
+
+#include <cmath>
 
 class DebugDraw
 {
@@ -50,6 +53,8 @@ public:
                      b2HexColor color);
     void DrawSolidPolygon(b2Transform xf, const b2Vec2 *vertices, int vertexCount,
                           b2HexColor color);
+    void DrawRoundedPolygon(b2Transform xf, const b2Vec2 *vertices, int count,
+                            float radius, b2HexColor color);
     void DrawCircle(const b2Vec2 &center, float radius,
                     b2HexColor color);
     void DrawSolidCircle(const b2Vec2 &center, float radius,
@@ -82,7 +87,16 @@ void DebugDraw::draw(Box2DDebugDraw::DebugFlags flags)
     draw.drawShapes = flags.testFlag(Box2DDebugDraw::Shape);
     draw.drawJoints = flags.testFlag(Box2DDebugDraw::Joint);
     draw.drawBounds = flags.testFlag(Box2DDebugDraw::AABB);
-    draw.drawContacts = flags.testFlag(Box2DDebugDraw::Pair);
+    draw.drawContacts = flags.testAnyFlags(Box2DDebugDraw::Pair | Box2DDebugDraw::GraphColors
+                                           | Box2DDebugDraw::ContactNormals | Box2DDebugDraw::ContactForces
+                                           | Box2DDebugDraw::FrictionForces);
+    draw.drawChainNormals = flags.testFlag(Box2DDebugDraw::ChainNormals);
+    draw.drawJointExtras = flags.testFlag(Box2DDebugDraw::JointExtras);
+    draw.drawGraphColors = flags.testFlag(Box2DDebugDraw::GraphColors);
+    draw.drawContactNormals = flags.testFlag(Box2DDebugDraw::ContactNormals);
+    draw.drawContactForces = flags.testFlag(Box2DDebugDraw::ContactForces);
+    draw.drawFrictionForces = flags.testFlag(Box2DDebugDraw::FrictionForces);
+    draw.drawIslands = flags.testFlag(Box2DDebugDraw::Islands);
     draw.drawMass = flags.testFlag(Box2DDebugDraw::CenterOfMass);
 
     draw.DrawPolygonFcn = [](b2Transform xf, const b2Vec2 *vertices, int count,
@@ -90,8 +104,12 @@ void DebugDraw::draw(Box2DDebugDraw::DebugFlags flags)
         static_cast<DebugDraw *>(ctx)->DrawPolygon(xf, vertices, count, color);
     };
     draw.DrawSolidPolygonFcn = [](b2Transform xf, const b2Vec2 *vertices, int count,
-                                  float, b2HexColor color, void *ctx) {
-        static_cast<DebugDraw *>(ctx)->DrawSolidPolygon(xf, vertices, count, color);
+                                  float radius, b2HexColor color, void *ctx) {
+        auto *draw = static_cast<DebugDraw *>(ctx);
+        if (radius > 0)
+            draw->DrawRoundedPolygon(xf, vertices, count, radius, color);
+        else
+            draw->DrawSolidPolygon(xf, vertices, count, color);
     };
     draw.DrawCircleFcn = [](b2Vec2 center, float radius, b2HexColor color, void *ctx) {
         static_cast<DebugDraw *>(ctx)->DrawCircle(center, radius, color);
@@ -100,6 +118,10 @@ void DebugDraw::draw(Box2DDebugDraw::DebugFlags flags)
                                  b2HexColor color, void *ctx) {
         static_cast<DebugDraw *>(ctx)->DrawSolidCircle(b2TransformPoint(xf, center), radius,
                                                       b2Rot_GetXAxis(xf.q), color);
+    };
+    draw.DrawSolidCapsuleFcn = [](b2Vec2 a, b2Vec2 b, float radius, b2HexColor color, void *ctx) {
+        const b2Vec2 ends[] = {a, b};
+        static_cast<DebugDraw *>(ctx)->DrawRoundedPolygon(b2Transform_identity, ends, 2, radius, color);
     };
     draw.DrawLineFcn = [](b2Vec2 a, b2Vec2 b, b2HexColor color, void *ctx) {
         auto *renderer = static_cast<DebugDraw *>(ctx);
@@ -194,6 +216,26 @@ void DebugDraw::DrawSolidPolygon(b2Transform xf, const b2Vec2 *vertices,
     }
 
     createNode(geometry, toQColor(color));
+}
+
+void DebugDraw::DrawRoundedPolygon(b2Transform xf, const b2Vec2 *vertices, int count,
+                                   float radius, b2HexColor color)
+{
+    // Trace an arc between adjacent outward normals. A capsule has two semicircles.
+    QVarLengthArray<b2Vec2> outline;
+    for (int i = 0; i < count; ++i) {
+        const auto center = vertices[i];
+        const auto prev = b2RightPerp(b2Sub(center, vertices[(i + count - 1) % count]));
+        const auto next = b2RightPerp(b2Sub(vertices[(i + 1) % count], center));
+        const float start = std::atan2(prev.y, prev.x);
+        const float arc = std::atan2(std::abs(b2Cross(prev, next)), b2Dot(prev, next));
+        const int steps = qMax(1, qCeil(arc * 6));
+        for (int j = 0; j <= steps; ++j) {
+            const float angle = start + arc * j / steps;
+            outline.append(b2MulAdd(center, radius, {std::cos(angle), std::sin(angle)}));
+        }
+    }
+    DrawSolidPolygon(xf, outline.data(), outline.size(), color);
 }
 
 void DebugDraw::DrawCircle(const b2Vec2 &center,
