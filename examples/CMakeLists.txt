@@ -97,8 +97,11 @@ set(scene_files
     shared/BoxBody.qml
     shared/ChainBody.qml
     shared/CircleBody.qml
+    shared/DemoButton.qml
+    shared/DemoPanel.qml
     shared/EdgeBody.qml
     shared/ImageBoxBody.qml
+    shared/ParameterSlider.qml
     shared/PhysicsItem.qml
     shared/PolygonBody.qml
     shared/RectangleBoxBody.qml

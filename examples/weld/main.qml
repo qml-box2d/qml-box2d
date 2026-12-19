@@ -4,6 +4,7 @@ import "../shared"
 
 Rectangle {
     id: screen
+    property alias debugView: debugDraw
 
     width: 800
     height: 600
@@ -196,25 +197,6 @@ Rectangle {
     }
 
     Rectangle {
-        id: debugButton
-        x: 50
-        y: 50
-        width: debugButtonText.implicitWidth + 10
-        height: 30
-        Text {
-            id: debugButtonText
-            text: debugDraw.visible ? "Debug view: on" : "Debug view: off";
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: debugDraw.visible = !debugDraw.visible;
-        }
-    }
-    Rectangle {
         id: crazyButton
         x: 180
         y: 50
@@ -235,10 +217,10 @@ Rectangle {
 
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         opacity: 1
         visible: false
-        z: 10
     }
 
     function xPos() {

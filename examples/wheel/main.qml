@@ -5,6 +5,7 @@ import "../shared"
 
 Rectangle {
     id: screen
+    property alias debugView: debugDraw
     width: 800
     height: 600
     color: "#EFEFFF"
@@ -222,24 +223,6 @@ Rectangle {
         dampingRatio: 0.7
     }
 
-    Rectangle {
-        id: debugButton
-        x: 50
-        y: 50
-        width: 120
-        height: 30
-        Text {
-            text: "Debug view: " + (debugDraw.visible ? "on" : "off")
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: debugDraw.visible = !debugDraw.visible;
-        }
-    }
     Text {
         id: leftMotorState
         x: 180
@@ -317,9 +300,9 @@ Rectangle {
 
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         opacity: 0.5
-        z: 1
         visible: false
     }
 

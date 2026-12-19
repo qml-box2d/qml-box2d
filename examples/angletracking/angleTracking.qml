@@ -4,6 +4,7 @@ import "../shared"
 
 Item {
     id: trackJointAngleScreen
+    property alias debugView: debugDraw
     width: 800
     height: 600
     focus: true
@@ -164,5 +165,12 @@ Item {
 
             // position of middle of revolute joint
             globalPositionRevolute = bodyAPosition.plus(localAnchorRevolute)
+    }
+
+    DebugDraw {
+        id: debugDraw
+        z: 1000
+        world: physicsWorld
+        visible: false
     }
 }

@@ -3,6 +3,7 @@ import Box2D 3.0
 import "../shared"
 
 Rectangle {
+    property alias debugView: debugDraw
     width: 800
     height: 600
 
@@ -96,29 +97,9 @@ Rectangle {
         localAnchorA: Qt.point(100, 0)
     }
 
-    Rectangle {
-        id: button
-        x: 10
-        y: 10
-        width: 100
-        height: 40
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        Text {
-            id: title
-            text: debugDraw.visible ? "Debug view: on" : "Debug view: off"
-            anchors.centerIn: parent
-            anchors.margins: 5
-        }
-        MouseArea {
-            anchors.fill: parent
-            onClicked: debugDraw.visible = !debugDraw.visible;
-        }
-    }
-
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         visible: false
     }

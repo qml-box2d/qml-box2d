@@ -4,6 +4,7 @@ import "../shared"
 
 Item {
     id: revoluteArea
+    property alias debugView: debugDraw
     width: parent.width
     height: parent.height
     focus: true
@@ -147,41 +148,10 @@ Item {
     // Debug
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         opacity: 0.5
         visible: false
     }
-
-    Rectangle {
-        id: debugButton
-        x: 30
-        y: 30
-        width: debugButtonText.width + 20
-        height: 30
-
-        Item {
-            anchors.centerIn: parent
-            anchors.margins: 10
-            Text {
-                id: debugButtonText
-                text: "DebugDraw"
-                anchors.centerIn: parent
-                anchors.margins: 10
-            }
-        }
-
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            acceptedButtons: Qt.LeftButton
-            anchors.fill: parent
-            propagateComposedEvents: false
-            onPressed: {
-                debugDraw.visible = !debugDraw.visible
-            }
-        }
-    }
-
 
 }

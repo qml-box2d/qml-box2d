@@ -4,6 +4,7 @@ import "../shared"
 
 Item {
     id: screen
+    property alias debugView: debugDraw
     width: 800
     height: 600
     focus: true
@@ -62,4 +63,11 @@ Item {
     }
 
     ScreenBoundaries {}
+
+    DebugDraw {
+        id: debugDraw
+        z: 1000
+        world: physicsWorld
+        visible: false
+    }
 }

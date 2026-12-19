@@ -6,6 +6,7 @@ import "../shared"
 
 Rectangle {
     id: root
+    property alias debugView: debugDraw
 
     width: 800
     height: 600
@@ -231,29 +232,6 @@ Rectangle {
     }
 
     Rectangle {
-        id: debugButton
-        x: 50
-        y: 50
-        width: 120
-        height: 30
-        Text {
-            id: debugButtonText
-            text: "Debug view: off"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                debugDraw.visible = !debugDraw.visible;
-                debugButtonText.text = debugDraw.visible ? "Debug view: on" : "Debug view: off";
-            }
-        }
-    }
-
-    Rectangle {
         id: upButton
         x: 50
         y: 90
@@ -363,9 +341,9 @@ Rectangle {
 
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         visible: false
-        z: 1
     }
 
     SoundEffect { id: shotSound; source: "sounds/cannon.wav" }

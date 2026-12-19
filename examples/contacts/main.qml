@@ -3,6 +3,7 @@ import Box2D 3.0
 import "../shared"
 
 Rectangle {
+    property alias debugView: debugDraw
     width: 800
     height: 600
 
@@ -295,25 +296,6 @@ Rectangle {
             }
         }
 
-        Rectangle {
-            id: debugButton
-            x: 50
-            y: 10
-            width: 120
-            height: 30
-            Text {
-                text: debugDraw.visible ? "Debug view: on" : "Debug view: off"
-                anchors.centerIn: parent
-            }
-            color: "#DEDEDE"
-            border.color: "#999"
-            radius: 5
-            MouseArea {
-                anchors.fill: parent
-                onClicked: debugDraw.visible = !debugDraw.visible;
-            }
-        }
-
         Timer {
             id: rectTimer
             interval: 2000
@@ -324,6 +306,7 @@ Rectangle {
 
         DebugDraw {
             id: debugDraw
+            z: 1000
             anchors.fill: parent
             world: physicsWorld
             opacity: 0.7
