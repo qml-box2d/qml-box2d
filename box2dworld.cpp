@@ -33,6 +33,7 @@
 #include "box2djoint.h"
 
 #include <QElapsedTimer>
+#include <QQmlInfo>
 #include <QScopedValueRollback>
 #include <utility>
 
@@ -113,20 +114,13 @@ void deliver(const ContactEvent &event, bool reverse)
         break;
     }
 }
-
-b2WorldId createWorld()
-{
-    auto def = b2DefaultWorldDef();
-    def.gravity = {0, -10};
-    return b2CreateWorld(&def);
-}
 } // namespace
 
 static QPointer<Box2DWorld> mDefaultWorld;
 
 Box2DWorld::Box2DWorld(QObject *parent) :
     QObject(parent),
-    mWorld(createWorld()),
+    mWorld(b2CreateWorld(&mWorldDef)),
     mTimeStep(1.0f / 60.0f),
     mSubStepCount(4),
     mComponentComplete(false),
@@ -153,6 +147,174 @@ Box2DWorld::~Box2DWorld()
     }
     if (B2_IS_NON_NULL(mWorld))
         b2DestroyWorld(mWorld);
+}
+
+void Box2DWorld::setEnableSleeping(bool value)
+{
+    if (B2_IS_NULL(mWorld) || enableSleeping() == value)
+        return;
+    mWorldDef.enableSleep = value;
+    b2World_EnableSleeping(mWorld, value);
+    emit enableSleepingChanged();
+}
+
+void Box2DWorld::setEnableContinuous(bool value)
+{
+    if (B2_IS_NULL(mWorld) || enableContinuous() == value)
+        return;
+    mWorldDef.enableContinuous = value;
+    b2World_EnableContinuous(mWorld, value);
+    emit enableContinuousChanged();
+}
+
+void Box2DWorld::setEnableRestitutionPropagation(bool value)
+{
+    if (B2_IS_NULL(mWorld) || enableRestitutionPropagation() == value)
+        return;
+    mWorldDef.enableRestitutionPropagation = value;
+    b2World_EnableRestitutionPropagation(mWorld, value);
+    emit enableRestitutionPropagationChanged();
+}
+
+void Box2DWorld::setRestitutionIterations(int value)
+{
+    if (B2_IS_NULL(mWorld) || value < 0 || value > B2_MAX_RESTITUTION_ITERATIONS || restitutionIterations() == value)
+        return;
+    mWorldDef.restitutionIterations = value;
+    b2World_SetRestitutionIterations(mWorld, value);
+    emit restitutionIterationsChanged();
+}
+
+void Box2DWorld::setRestitutionThreshold(float value)
+{
+    if (B2_IS_NULL(mWorld) || !qIsFinite(value) || value < 0 || restitutionThreshold() == value)
+        return;
+    mWorldDef.restitutionThreshold = value;
+    b2World_SetRestitutionThreshold(mWorld, value);
+    emit restitutionThresholdChanged();
+}
+
+void Box2DWorld::setHitEventThreshold(float value)
+{
+    if (B2_IS_NULL(mWorld) || !qIsFinite(value) || value < 0 || hitEventThreshold() == value)
+        return;
+    mWorldDef.hitEventThreshold = value;
+    b2World_SetHitEventThreshold(mWorld, value);
+    emit hitEventThresholdChanged();
+}
+
+void Box2DWorld::setMaxLinearSpeed(float value)
+{
+    if (B2_IS_NULL(mWorld) || !qIsFinite(value) || value <= 0 || maxLinearSpeed() == value)
+        return;
+    mWorldDef.maximumLinearSpeed = value;
+    b2World_SetMaxLinearSpeed(mWorld, value);
+    emit maxLinearSpeedChanged();
+}
+
+void Box2DWorld::setContactHertz(float value)
+{
+    if (B2_IS_NULL(mWorld) || !qIsFinite(value) || value < 0 || contactHertz() == value)
+        return;
+    mWorldDef.contactHertz = value;
+    b2World_SetContactTuning(mWorld, mWorldDef.contactHertz, mWorldDef.contactDampingRatio,
+                             mWorldDef.contactSpeed);
+    emit contactHertzChanged();
+}
+
+void Box2DWorld::setContactDampingRatio(float value)
+{
+    if (B2_IS_NULL(mWorld) || !qIsFinite(value) || value < 0 || contactDampingRatio() == value)
+        return;
+    mWorldDef.contactDampingRatio = value;
+    b2World_SetContactTuning(mWorld, mWorldDef.contactHertz, mWorldDef.contactDampingRatio,
+                             mWorldDef.contactSpeed);
+    emit contactDampingRatioChanged();
+}
+
+void Box2DWorld::setContactSpeed(float value)
+{
+    if (B2_IS_NULL(mWorld) || !qIsFinite(value) || value < 0 || contactSpeed() == value)
+        return;
+    mWorldDef.contactSpeed = value;
+    b2World_SetContactTuning(mWorld, mWorldDef.contactHertz, mWorldDef.contactDampingRatio,
+                             mWorldDef.contactSpeed);
+    emit contactSpeedChanged();
+}
+
+void Box2DWorld::setEnableWarmStarting(bool value)
+{
+    if (B2_IS_NULL(mWorld) || enableWarmStarting() == value)
+        return;
+    b2World_EnableWarmStarting(mWorld, value);
+    emit enableWarmStartingChanged();
+}
+
+void Box2DWorld::setContactRecycleDistance(float value)
+{
+    if (B2_IS_NULL(mWorld) || !qIsFinite(value) || value < 0 || contactRecycleDistance() == value)
+        return;
+    b2World_SetContactRecycleDistance(mWorld, value);
+    emit contactRecycleDistanceChanged();
+}
+
+void Box2DWorld::setWorkerCount(int value)
+{
+    if (B2_IS_NULL(mWorld) || value < 1 || value > B2_MAX_WORKERS || workerCount() == value)
+        return;
+    if (!mBodies.isEmpty() || mStepping) {
+        qmlWarning(this) << "Set workerCount before creating bodies";
+        return;
+    }
+
+    // Box2D creates its built-in task scheduler only at world creation.
+    const bool warmStarting = enableWarmStarting();
+    const float recycleDistance = contactRecycleDistance();
+    b2DestroyWorld(mWorld);
+    mWorldDef.workerCount = value;
+    mWorld = b2CreateWorld(&mWorldDef);
+    b2World_EnableWarmStarting(mWorld, warmStarting);
+    b2World_SetContactRecycleDistance(mWorld, recycleDistance);
+    emit workerCountChanged();
+}
+
+QVariantMap Box2DWorld::getCounters() const
+{
+    if (B2_IS_NULL(mWorld))
+        return {};
+    const auto counts = b2World_GetCounters(mWorld);
+    QVariantList colors;
+    for (int count : counts.colorCounts)
+        colors.append(count);
+    return {
+        {QStringLiteral("byteCount"), double(counts.byteCount)},
+        {QStringLiteral("awakeBodyCount"), b2World_GetAwakeBodyCount(mWorld)},
+        {QStringLiteral("bodyCount"), counts.bodyCount},
+        {QStringLiteral("shapeCount"), counts.shapeCount},
+        {QStringLiteral("contactCount"), counts.contactCount},
+        {QStringLiteral("jointCount"), counts.jointCount},
+        {QStringLiteral("islandCount"), counts.islandCount},
+        {QStringLiteral("stackUsed"), counts.stackUsed},
+        {QStringLiteral("staticTreeHeight"), counts.staticTreeHeight},
+        {QStringLiteral("treeHeight"), counts.treeHeight},
+        {QStringLiteral("taskCount"), counts.taskCount},
+        {QStringLiteral("awakeContactCount"), counts.awakeContactCount},
+        {QStringLiteral("recycledContactCount"), counts.recycledContactCount},
+        {QStringLiteral("colorCounts"), colors}
+    };
+}
+
+QString Box2DWorld::getStateHash() const
+{
+    return B2_IS_NON_NULL(mWorld) ? QString::number(b2World_GetStateHash(mWorld), 16) : QString();
+}
+
+QRectF Box2DWorld::getBounds() const
+{
+    if (B2_IS_NULL(mWorld) || mBodies.isEmpty())
+        return {};
+    const auto bounds = b2World_GetBounds(mWorld);
+    return QRectF(toPixels(bounds.lowerBound), toPixels(bounds.upperBound)).normalized();
 }
 
 void Box2DWorld::setTimeStep(float timeStep)
@@ -197,7 +359,8 @@ void Box2DWorld::setGravity(const QPointF &gravity)
     if (B2_IS_NULL(mWorld) || !b2IsValidVec2(invertY(gravity)) || this->gravity() == gravity)
         return;
 
-    b2World_SetGravity(mWorld, invertY(gravity));
+    mWorldDef.gravity = invertY(gravity);
+    b2World_SetGravity(mWorld, mWorldDef.gravity);
     emit gravityChanged();
 }
 
@@ -285,12 +448,118 @@ void Box2DWorld::step()
     emit stepped();
 }
 
-void Box2DWorld::rayCast(Box2DRayCast *rayCast,
-                         const QPointF &point1,
-                         const QPointF &point2)
+namespace {
+b2QueryFilter queryFilter(const QVariantMap &options)
 {
-    if (B2_IS_NON_NULL(mWorld) && rayCast && point1 != point2)
-        rayCast->cast(*this, toMeters(point1), toMeters(point2 - point1));
+    auto filter = b2DefaultQueryFilter();
+    // Accept hexadecimal strings so QML can address all 64 bits exactly.
+    auto read = [&options](const QString &key, uint64_t &bits) {
+        const auto it = options.constFind(key);
+        if (it == options.cend())
+            return;
+        bool ok;
+        bits = it->typeId() == QMetaType::QString ? it->toString().toULongLong(&ok, 0)
+                                                  : it->toULongLong(&ok);
+        if (!ok)
+            bits = 0;
+    };
+    read(QStringLiteral("categoryBits"), filter.categoryBits);
+    read(QStringLiteral("maskBits"), filter.maskBits);
+    return filter;
+}
+
+bool collectFixture(b2ShapeId shape, void *context)
+{
+    auto &result = *static_cast<QList<Box2DFixture *> *>(context);
+    auto *fixture = toBox2DFixture(shape);
+    if (fixture && !result.contains(fixture))
+        result.append(fixture);
+    return true;
+}
+
+b2ShapeProxy makeProxy(const Box2DWorld &world, const QVariantList &points, float radius)
+{
+    if (points.isEmpty() || points.size() > B2_MAX_POLYGON_VERTICES || !qIsFinite(radius) || radius < 0)
+        return {};
+    b2Vec2 vertices[B2_MAX_POLYGON_VERTICES];
+    for (int i = 0; i < points.size(); ++i) {
+        if (!points.at(i).canConvert<QPointF>())
+            return {};
+        vertices[i] = world.toMeters(points.at(i).toPointF());
+        if (!b2IsValidVec2(vertices[i]))
+            return {};
+    }
+    return b2MakeProxy(vertices, points.size(), world.toMeters(radius));
+}
+} // namespace
+
+void Box2DWorld::rayCast(Box2DRayCast *rayCast, const QPointF &point1, const QPointF &point2)
+{
+    if (B2_IS_NON_NULL(mWorld) && rayCast && point1 != point2
+        && b2IsValidVec2(toMeters(point1)) && b2IsValidVec2(toMeters(point2 - point1))) {
+        rayCast->cast(*this, toMeters(point1), toMeters(point2 - point1), queryFilter(rayCast->filter));
+    }
+}
+
+QVariantMap Box2DWorld::rayCastClosest(QPointF from, QPointF to, QVariantMap filter) const
+{
+    if (B2_IS_NULL(mWorld) || from == to || !b2IsValidVec2(toMeters(from)) || !b2IsValidVec2(toMeters(to - from)))
+        return {};
+    const auto hit = b2World_CastRayClosest(mWorld, toMeters(from), toMeters(to - from), queryFilter(filter));
+    if (!hit.hit)
+        return {};
+    return {
+        {QStringLiteral("fixture"), QVariant::fromValue(toBox2DFixture(hit.shapeId))},
+        {QStringLiteral("point"), toPixels(hit.point)},
+        {QStringLiteral("normal"), invertY(hit.normal)},
+        {QStringLiteral("fraction"), hit.fraction}
+    };
+}
+
+void Box2DWorld::shapeCast(Box2DRayCast *cast, QPointF from, QPointF to,
+                           const QVariantList &points, float radius)
+{
+    if (B2_IS_NULL(mWorld) || !cast || from == to
+        || !b2IsValidVec2(toMeters(from)) || !b2IsValidVec2(toMeters(to - from)))
+        return;
+    const auto proxy = makeProxy(*this, points, radius);
+    if (proxy.count > 0)
+        cast->cast(*this, toMeters(from), toMeters(to - from), queryFilter(cast->filter), &proxy);
+}
+
+QList<Box2DFixture *> Box2DWorld::overlapAABB(QRectF bounds, QVariantMap filter) const
+{
+    QList<Box2DFixture *> result;
+    bounds = bounds.normalized();
+    const b2AABB box = {toMeters(bounds.bottomLeft()), toMeters(bounds.topRight())};
+    if (B2_IS_NON_NULL(mWorld) && b2IsValidAABB(box))
+        b2World_OverlapAABB(mWorld, b2Pos_zero, box, queryFilter(filter), collectFixture, &result);
+    return result;
+}
+
+QList<Box2DFixture *> Box2DWorld::overlapShape(QPointF origin, const QVariantList &points,
+                                              float radius, QVariantMap filter) const
+{
+    QList<Box2DFixture *> result;
+    const auto proxy = makeProxy(*this, points, radius);
+    if (B2_IS_NON_NULL(mWorld) && proxy.count > 0 && b2IsValidVec2(toMeters(origin)))
+        b2World_OverlapShape(mWorld, toMeters(origin), &proxy, queryFilter(filter), collectFixture, &result);
+    return result;
+}
+
+void Box2DWorld::explode(QPointF position, float radius, float impulsePerLength,
+                         float falloff, QVariantMap filter)
+{
+    if (B2_IS_NULL(mWorld) || !b2IsValidVec2(toMeters(position)) || !qIsFinite(radius) || radius < 0
+        || !qIsFinite(impulsePerLength) || !qIsFinite(falloff) || falloff < 0)
+        return;
+    auto def = b2DefaultExplosionDef();
+    def.position = toMeters(position);
+    def.maskBits = queryFilter(filter).maskBits;
+    def.radius = toMeters(radius);
+    def.impulsePerLength = impulsePerLength;
+    def.falloff = toMeters(falloff);
+    b2World_Explode(mWorld, &def);
 }
 
 Box2DWorld *Box2DWorld::defaultWorld()

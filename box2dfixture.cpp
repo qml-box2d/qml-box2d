@@ -41,7 +41,6 @@ Box2DFixture::Box2DFixture(QObject *parent) :
     mFixtureDef.userData = this;
     mFixtureDef.density = 0;
     mFixtureDef.material.friction = 0.2f;
-    mFixtureDef.filter.maskBits = All;
     mFixtureDef.enableContactEvents = true;
     mFixtureDef.enableSensorEvents = true;
     mFixtureDef.enableHitEvents = true;
@@ -241,33 +240,67 @@ void Box2DFixture::setSensor(bool sensor)
 
 Box2DFixture::CategoryFlags Box2DFixture::categories() const
 {
-    return CategoryFlags::fromInt(int(mFixtureDef.filter.categoryBits));
+    return CategoryFlags::fromInt(quint16(mFixtureDef.filter.categoryBits));
 }
 
 void Box2DFixture::setCategories(CategoryFlags layers)
 {
-    if (mFixtureDef.filter.categoryBits == quint16(layers.toInt()))
+    const quint64 bits = layers == All ? B2_DEFAULT_MASK_BITS : quint16(layers.toInt());
+    if (mFixtureDef.filter.categoryBits == bits)
         return;
 
-    mFixtureDef.filter.categoryBits = quint16(layers.toInt());
+    mFixtureDef.filter.categoryBits = bits;
     updateFilter();
+    emit categoriesChanged();
+}
 
+QString Box2DFixture::categoryBits() const
+{
+    return QStringLiteral("0x") + QString::number(mFixtureDef.filter.categoryBits, 16);
+}
+
+void Box2DFixture::setCategoryBits(const QString &bits)
+{
+    bool ok;
+    const auto value = bits.toULongLong(&ok, 0);
+    if (!ok || mFixtureDef.filter.categoryBits == value)
+        return;
+
+    mFixtureDef.filter.categoryBits = value;
+    updateFilter();
     emit categoriesChanged();
 }
 
 Box2DFixture::CategoryFlags Box2DFixture::collidesWith() const
 {
-    return CategoryFlags::fromInt(int(mFixtureDef.filter.maskBits));
+    return CategoryFlags::fromInt(quint16(mFixtureDef.filter.maskBits));
 }
 
 void Box2DFixture::setCollidesWith(CategoryFlags layers)
 {
-    if (mFixtureDef.filter.maskBits == quint16(layers.toInt()))
+    const quint64 bits = layers == All ? B2_DEFAULT_MASK_BITS : quint16(layers.toInt());
+    if (mFixtureDef.filter.maskBits == bits)
         return;
 
-    mFixtureDef.filter.maskBits = quint16(layers.toInt());
+    mFixtureDef.filter.maskBits = bits;
     updateFilter();
+    emit collidesWithChanged();
+}
 
+QString Box2DFixture::maskBits() const
+{
+    return QStringLiteral("0x") + QString::number(mFixtureDef.filter.maskBits, 16);
+}
+
+void Box2DFixture::setMaskBits(const QString &bits)
+{
+    bool ok;
+    const auto value = bits.toULongLong(&ok, 0);
+    if (!ok || mFixtureDef.filter.maskBits == value)
+        return;
+
+    mFixtureDef.filter.maskBits = value;
+    updateFilter();
     emit collidesWithChanged();
 }
 

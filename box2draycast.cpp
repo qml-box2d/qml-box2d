@@ -36,12 +36,13 @@ Box2DRayCast::Box2DRayCast(QObject *parent) :
 {
 }
 
-void Box2DRayCast::cast(Box2DWorld &world, b2Vec2 origin, b2Vec2 translation)
+void Box2DRayCast::cast(Box2DWorld &world, b2Pos origin, b2Vec2 translation,
+                        b2QueryFilter query, const b2ShapeProxy *proxy)
 {
     // Do not invoke QML while Box2D is traversing the broad phase.
     struct Hit {
         b2ShapeId shape;
-        b2Vec2 point;
+        b2Pos point;
         b2Vec2 normal;
         float fraction;
     };
@@ -50,7 +51,10 @@ void Box2DRayCast::cast(Box2DWorld &world, b2Vec2 origin, b2Vec2 translation)
         static_cast<QList<Hit> *>(data)->append({shape, point, normal, fraction});
         return 1.0f;
     };
-    b2World_CastRay(world.world(), origin, translation, b2DefaultQueryFilter(), collect, &hits);
+    if (proxy)
+        b2World_CastShape(world.world(), origin, proxy, translation, query, collect, &hits);
+    else
+        b2World_CastRay(world.world(), origin, translation, query, collect, &hits);
 
     float limit = 1;
     for (const Hit &hit : std::as_const(hits)) {

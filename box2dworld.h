@@ -33,6 +33,8 @@
 #include <QPointer>
 #include <QPointF>
 #include <QList>
+#include <QRectF>
+#include <QVariantMap>
 #include <QQmlParserStatus>
 
 #include <box2d/box2d.h>
@@ -40,6 +42,8 @@
 class Box2DBody;
 class Box2DWorld;
 class Box2DRayCast;
+class Box2DFixture;
+Q_MOC_INCLUDE("box2dfixture.h")
 
 Q_MOC_INCLUDE("box2draycast.h")
 
@@ -76,6 +80,24 @@ class Box2DProfile : public QObject
     Q_PROPERTY(float solve READ solve NOTIFY changed)
     Q_PROPERTY(float pairs READ pairs NOTIFY changed)
     Q_PROPERTY(float sensors READ sensors NOTIFY changed)
+    Q_PROPERTY(float solverSetup READ solverSetup NOTIFY changed)
+    Q_PROPERTY(float constraints READ constraints NOTIFY changed)
+    Q_PROPERTY(float prepareConstraints READ prepareConstraints NOTIFY changed)
+    Q_PROPERTY(float integrateVelocities READ integrateVelocities NOTIFY changed)
+    Q_PROPERTY(float warmStart READ warmStart NOTIFY changed)
+    Q_PROPERTY(float solveImpulses READ solveImpulses NOTIFY changed)
+    Q_PROPERTY(float integratePositions READ integratePositions NOTIFY changed)
+    Q_PROPERTY(float relaxImpulses READ relaxImpulses NOTIFY changed)
+    Q_PROPERTY(float restitution READ restitution NOTIFY changed)
+    Q_PROPERTY(float storeImpulses READ storeImpulses NOTIFY changed)
+    Q_PROPERTY(float splitIslands READ splitIslands NOTIFY changed)
+    Q_PROPERTY(float transforms READ transforms NOTIFY changed)
+    Q_PROPERTY(float sensorHits READ sensorHits NOTIFY changed)
+    Q_PROPERTY(float jointEvents READ jointEvents NOTIFY changed)
+    Q_PROPERTY(float hitEvents READ hitEvents NOTIFY changed)
+    Q_PROPERTY(float refit READ refit NOTIFY changed)
+    Q_PROPERTY(float bullets READ bullets NOTIFY changed)
+    Q_PROPERTY(float sleepIslands READ sleepIslands NOTIFY changed)
     Q_PROPERTY(float synchronize READ synchronize NOTIFY changed)
     Q_PROPERTY(float emitSignals READ emitSignals NOTIFY changed)
 
@@ -87,6 +109,24 @@ public:
     float solve() const { return mProfile.solve; }
     float pairs() const { return mProfile.pairs; }
     float sensors() const { return mProfile.sensors; }
+    float solverSetup() const { return mProfile.solverSetup; }
+    float constraints() const { return mProfile.constraints; }
+    float prepareConstraints() const { return mProfile.prepareConstraints; }
+    float integrateVelocities() const { return mProfile.integrateVelocities; }
+    float warmStart() const { return mProfile.warmStart; }
+    float solveImpulses() const { return mProfile.solveImpulses; }
+    float integratePositions() const { return mProfile.integratePositions; }
+    float relaxImpulses() const { return mProfile.relaxImpulses; }
+    float restitution() const { return mProfile.restitution; }
+    float storeImpulses() const { return mProfile.storeImpulses; }
+    float splitIslands() const { return mProfile.splitIslands; }
+    float transforms() const { return mProfile.transforms; }
+    float sensorHits() const { return mProfile.sensorHits; }
+    float jointEvents() const { return mProfile.jointEvents; }
+    float hitEvents() const { return mProfile.hitEvents; }
+    float refit() const { return mProfile.refit; }
+    float bullets() const { return mProfile.bullets; }
+    float sleepIslands() const { return mProfile.sleepIslands; }
     float synchronize() const { return mSynchronize; }
     float emitSignals() const { return mEmitSignals; }
 
@@ -114,6 +154,20 @@ class Box2DWorld : public QObject, public QQmlParserStatus
     Q_PROPERTY(bool enableContactEvents READ enableContactEvents WRITE setEnableContactEvents NOTIFY enableContactEventsChanged)
 
     Q_INTERFACES(QQmlParserStatus)
+
+    Q_PROPERTY(bool enableSleeping READ enableSleeping WRITE setEnableSleeping NOTIFY enableSleepingChanged)
+    Q_PROPERTY(bool enableContinuous READ enableContinuous WRITE setEnableContinuous NOTIFY enableContinuousChanged)
+    Q_PROPERTY(bool enableRestitutionPropagation READ enableRestitutionPropagation WRITE setEnableRestitutionPropagation NOTIFY enableRestitutionPropagationChanged)
+    Q_PROPERTY(int restitutionIterations READ restitutionIterations WRITE setRestitutionIterations NOTIFY restitutionIterationsChanged)
+    Q_PROPERTY(float restitutionThreshold READ restitutionThreshold WRITE setRestitutionThreshold NOTIFY restitutionThresholdChanged)
+    Q_PROPERTY(float hitEventThreshold READ hitEventThreshold WRITE setHitEventThreshold NOTIFY hitEventThresholdChanged)
+    Q_PROPERTY(float maxLinearSpeed READ maxLinearSpeed WRITE setMaxLinearSpeed NOTIFY maxLinearSpeedChanged)
+    Q_PROPERTY(float contactHertz READ contactHertz WRITE setContactHertz NOTIFY contactHertzChanged)
+    Q_PROPERTY(float contactDampingRatio READ contactDampingRatio WRITE setContactDampingRatio NOTIFY contactDampingRatioChanged)
+    Q_PROPERTY(float contactSpeed READ contactSpeed WRITE setContactSpeed NOTIFY contactSpeedChanged)
+    Q_PROPERTY(bool enableWarmStarting READ enableWarmStarting WRITE setEnableWarmStarting NOTIFY enableWarmStartingChanged)
+    Q_PROPERTY(float contactRecycleDistance READ contactRecycleDistance WRITE setContactRecycleDistance NOTIFY contactRecycleDistanceChanged)
+    Q_PROPERTY(int workerCount READ workerCount WRITE setWorkerCount NOTIFY workerCountChanged)
 
 public:
     explicit Box2DWorld(QObject *parent = nullptr);
@@ -158,9 +212,73 @@ public:
     Q_INVOKABLE void rayCast(Box2DRayCast *rayCast,
                              const QPointF &point1,
                              const QPointF &point2);
+    Q_INVOKABLE QVariantMap rayCastClosest(QPointF from, QPointF to, QVariantMap filter = {}) const;
+    Q_INVOKABLE void shapeCast(Box2DRayCast *cast, QPointF from, QPointF to,
+                               const QVariantList &points, float radius = 0);
+    Q_INVOKABLE QList<Box2DFixture *> overlapAABB(QRectF bounds, QVariantMap filter = {}) const;
+    Q_INVOKABLE QList<Box2DFixture *> overlapShape(QPointF origin, const QVariantList &points,
+                                                  float radius = 0, QVariantMap filter = {}) const;
+    Q_INVOKABLE void explode(QPointF position, float radius, float impulsePerLength,
+                             float falloff = 0, QVariantMap filter = {});
     static Box2DWorld *defaultWorld();
 
+    bool enableSleeping() const { return mWorldDef.enableSleep; }
+    void setEnableSleeping(bool value);
+
+    bool enableContinuous() const { return mWorldDef.enableContinuous; }
+    void setEnableContinuous(bool value);
+
+    bool enableRestitutionPropagation() const { return mWorldDef.enableRestitutionPropagation; }
+    void setEnableRestitutionPropagation(bool value);
+
+    int restitutionIterations() const { return mWorldDef.restitutionIterations; }
+    void setRestitutionIterations(int value);
+
+    float restitutionThreshold() const { return mWorldDef.restitutionThreshold; }
+    void setRestitutionThreshold(float value);
+
+    float hitEventThreshold() const { return mWorldDef.hitEventThreshold; }
+    void setHitEventThreshold(float value);
+
+    float maxLinearSpeed() const { return mWorldDef.maximumLinearSpeed; }
+    void setMaxLinearSpeed(float value);
+
+    float contactHertz() const { return mWorldDef.contactHertz; }
+    void setContactHertz(float value);
+
+    float contactDampingRatio() const { return mWorldDef.contactDampingRatio; }
+    void setContactDampingRatio(float value);
+
+    float contactSpeed() const { return mWorldDef.contactSpeed; }
+    void setContactSpeed(float value);
+
+    bool enableWarmStarting() const { return B2_IS_NON_NULL(mWorld) && b2World_IsWarmStartingEnabled(mWorld); }
+    void setEnableWarmStarting(bool value);
+
+    float contactRecycleDistance() const { return B2_IS_NON_NULL(mWorld) ? b2World_GetContactRecycleDistance(mWorld) : 0; }
+    void setContactRecycleDistance(float value);
+
+    int workerCount() const { return B2_IS_NON_NULL(mWorld) ? b2World_GetWorkerCount(mWorld) : 0; }
+    void setWorkerCount(int value);
+
+    Q_INVOKABLE QVariantMap getCounters() const;
+    Q_INVOKABLE QString getStateHash() const;
+    Q_INVOKABLE QRectF getBounds() const;
+
 signals:
+    void enableSleepingChanged();
+    void enableContinuousChanged();
+    void enableRestitutionPropagationChanged();
+    void restitutionIterationsChanged();
+    void restitutionThresholdChanged();
+    void hitEventThresholdChanged();
+    void maxLinearSpeedChanged();
+    void contactHertzChanged();
+    void contactDampingRatioChanged();
+    void contactSpeedChanged();
+    void enableWarmStartingChanged();
+    void contactRecycleDistanceChanged();
+    void workerCountChanged();
     void timeStepChanged();
     void subStepCountChanged();
     void gravityChanged();
@@ -172,6 +290,7 @@ signals:
 private:
     friend class Box2DBody;
     QList<QPointer<Box2DBody>> mBodies;
+    b2WorldDef mWorldDef = b2DefaultWorldDef();
     b2WorldId mWorld;
     bool mStepping = false;
     float mTimeStep;

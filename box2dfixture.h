@@ -52,6 +52,8 @@ class Box2DFixture : public QObject
     Q_PROPERTY(bool sensor READ isSensor WRITE setSensor NOTIFY sensorChanged)
     Q_PROPERTY(CategoryFlags categories READ categories WRITE setCategories NOTIFY categoriesChanged)
     Q_PROPERTY(CategoryFlags collidesWith READ collidesWith WRITE setCollidesWith NOTIFY collidesWithChanged)
+    Q_PROPERTY(QString categoryBits READ categoryBits WRITE setCategoryBits NOTIFY categoriesChanged)
+    Q_PROPERTY(QString maskBits READ maskBits WRITE setMaskBits NOTIFY collidesWithChanged)
     Q_PROPERTY(int groupIndex READ groupIndex WRITE setGroupIndex NOTIFY groupIndexChanged)
 
     Q_PROPERTY(float rollingResistance READ rollingResistance WRITE setRollingResistance NOTIFY rollingResistanceChanged)
@@ -93,6 +95,11 @@ public:
 
     CategoryFlags collidesWith() const;
     void setCollidesWith(CategoryFlags layers);
+
+    QString categoryBits() const;
+    void setCategoryBits(const QString &bits);
+    QString maskBits() const;
+    void setMaskBits(const QString &bits);
 
     int groupIndex() const;
     void setGroupIndex(int groupIndex);

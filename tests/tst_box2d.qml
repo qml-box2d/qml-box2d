@@ -231,6 +231,65 @@ Item {
             fuzzyCompare(actual.y, expected.y, tolerance)
         }
 
+        function test_worldSettings() {
+            const world = createTemporaryObject(extraWorld, root) as World
+            world.enableWarmStarting = false
+            world.gravity = Qt.point(2, 3)
+            world.contactRecycleDistance = 0.02
+            world.workerCount = 2
+            compare(world.workerCount, 2)
+            compare(world.gravity, Qt.point(2, 3))
+            compare(world.enableWarmStarting, false)
+            fuzzyCompare(world.contactRecycleDistance, 0.02, 0.0001)
+            world.restitutionIterations = 3
+            world.enableRestitutionPropagation = true
+            const scene = createTemporaryObject(queryScene, root)
+            scene.body.world = world
+            world.maxLinearSpeed = 2
+            scene.body.linearVelocity = Qt.point(10, 0)
+            const hash = world.getStateHash()
+            world.step()
+            fuzzyCompare(scene.body.linearVelocity.x, 2, 0.01)
+            verify(hash !== world.getStateHash())
+            compare(world.getCounters().bodyCount, 1)
+            compare(world.getCounters().shapeCount, 1)
+            verify(world.getBounds().width >= 20)
+        }
+
+        function test_queries() {
+            const scene = createTemporaryObject(queryScene, root)
+            const world = scene.world
+            const origin = Qt.point(0, 0)
+            const from = Qt.point(0, 60)
+            const to = Qt.point(260, 60)
+            const high = "0x8000000000000000"
+            scene.box.categoryBits = high
+            compare(scene.box.categoryBits, high)
+            compare(world.overlapAABB(Qt.rect(95, 55, 10, 10))[0], scene.box)
+            compare(world.overlapShape(Qt.point(94, 60), [origin], 5).length, 0)
+            compare(world.overlapShape(Qt.point(94, 60), [origin], 7)[0], scene.box)
+            compare(world.overlapShape(Qt.point(110, 60), [origin], 1, {maskBits: 1}).length, 0)
+            compare(world.rayCastClosest(from, to).fixture, scene.box)
+            comparePoint(world.rayCastClosest(from, to, {maskBits: 1}).point, Qt.point(200, 60), 0.1)
+            scene.ray.filter = {maskBits: high}
+            world.shapeCast(scene.ray, Qt.point(0, 45), Qt.point(250, 45), [origin], 10)
+            compare(scene.hits, 1)
+            fuzzyCompare(scene.hitPoint.y, 50, 0.5)
+            world.rayCast(scene.ray, from, to)
+            compare(scene.hits, 2)
+            comparePoint(scene.hitPoint, Qt.point(100, 60), 0.1)
+            scene.box.categories = Fixture.Category2
+            compare(scene.box.categoryBits, "0x2")
+        }
+
+        function test_explode() {
+            const scene = createTemporaryObject(queryScene, root)
+            scene.world.explode(Qt.point(90, 60), 50, 1, 0, {maskBits: 2})
+            comparePoint(scene.body.linearVelocity, Qt.point(0, 0), 0.001)
+            scene.world.explode(Qt.point(90, 60), 50, 1)
+            verify(scene.body.linearVelocity.x > 0)
+        }
+
         function test_capsule() {
             const scene = createTemporaryObject(queryScene, root)
             const capsule = createTemporaryObject(capsuleFixture, scene) as Capsule
