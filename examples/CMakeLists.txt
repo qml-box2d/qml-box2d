@@ -40,6 +40,8 @@ set(scene_files
     cannon/Wall.qml
     cannon/main.qml
 
+    character/main.qml
+
     contacts/Wall.qml
     contacts/main.qml
 
@@ -62,6 +64,8 @@ set(scene_files
 
     impulse/Ball.qml
     impulse/impulse.qml
+
+    kinematic/main.qml
 
     monera/SpeciesInfo.qml
     monera/SpeciesModel.qml
@@ -96,6 +100,7 @@ set(scene_files
 
     shared/BoxBody.qml
     shared/ChainBody.qml
+    shared/CharacterCourse.qml
     shared/CircleBody.qml
     shared/DemoButton.qml
     shared/DemoPanel.qml

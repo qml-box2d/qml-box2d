@@ -46,6 +46,10 @@ Window {
             path: "cannon/main.qml"
         }
         ListElement {
+            name: "Character"
+            path: "character/main.qml"
+        }
+        ListElement {
             name: "Contacts"
             path: "contacts/main.qml"
         }
@@ -72,6 +76,10 @@ Window {
         ListElement {
             name: "Impulse"
             path: "impulse/impulse.qml"
+        }
+        ListElement {
+            name: "Kinematic"
+            path: "kinematic/main.qml"
         }
         ListElement {
             name: "Monera"
