@@ -92,7 +92,8 @@ add_library(${QML_BOX2D_LIBRARY_NAME} ${QML_PLUGIN_LINK_TYPE}
   ${QML_BOX2D_SOURCES}
 )
 
-if(ipoSupported)
+# MinGW can lose Qt's generated QML registration symbol when linking with LTO.
+if(ipoSupported AND NOT MINGW)
   set_property(TARGET ${QML_BOX2D_LIBRARY_NAME} PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
 endif()
 
