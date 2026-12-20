@@ -34,6 +34,25 @@ Item {
         }
     }
 
+    Component {
+        id: sensorBody
+        Body {
+            id: detector
+            property int ends: 0
+            property Body visitor
+            Box {
+                width: 20
+                height: 20
+                sensor: true
+                onBeginContact: other => { other.getBody().enabled = false }
+                onEndContact: other => {
+                    detector.visitor = other.getBody()
+                    detector.ends++
+                }
+            }
+        }
+    }
+
     TestCase {
         name: "BodyState"
         when: windowShown
@@ -58,6 +77,20 @@ Item {
             verify(field.observedEnabled)
             compare(field.awakeChanges, 2)
             compare(field.enabledChanges, 2)
+        }
+
+        function test_disableBeforeRemoval() {
+            const field = createTemporaryObject(scene, root)
+            const sensor = createTemporaryObject(sensorBody, root, { world: field.world })
+            field.world.step()
+            compare(field.observedEnabled, false)
+            compare(sensor.ends, 0)
+            field.world.step()
+            compare(sensor.ends, 1)
+            compare(sensor.visitor, field.body)
+            field.body.world = null
+            field.world.step()
+            compare(sensor.ends, 1)
         }
 
         function test_sleepAndWake() {
