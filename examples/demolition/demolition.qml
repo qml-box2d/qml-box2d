@@ -78,7 +78,7 @@ Image {
             left: parent.left; leftMargin: 25
         }
 
-        text: "Press and hold to create a wheel.\nPress and hold on top of the wheel to apply torque."
+        text: "Tap to toggle the debug view.\nPress and hold to create a wheel or apply torque to one."
         color: "white"
         font.pixelSize: 12
     }
@@ -99,6 +99,10 @@ Image {
 
             MouseArea {
                 anchors.fill: parent
+                onClicked: mouse => {
+                    if (!mouse.wasHeld)
+                        debugDraw.visible = !debugDraw.visible
+                }
                 onPressAndHold: mouse => {
                     var wheel = wheelComponent.createObject(physicsRoot)
                     wheel.x = mouse.x - wheel.width / 2
@@ -176,15 +180,14 @@ Image {
             }
         }
 
-
-        // Disabled as it cause a crash
-        // DebugDraw {
-        //     id: debugDraw
-        //     anchors.fill: physicsRoot
-        //     world: world
-        //     opacity: 0.75
-        //     visible: false
-        // }
+        DebugDraw {
+            id: debugDraw
+            objectName: "debugDraw"
+            anchors.fill: physicsRoot
+            world: physicsWorld
+            opacity: 0.75
+            visible: false
+        }
     }
 
 

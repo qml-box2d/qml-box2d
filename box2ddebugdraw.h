@@ -75,7 +75,7 @@ signals:
     void worldChanged();
 
 private:
-    void onWorldStepped();
+    void updateIfVisible();
 
     QPointer<Box2DWorld> mWorld;
     qreal mAxisScale;
