@@ -35,6 +35,57 @@
 #include <limits>
 #include <utility>
 
+Box2DContact::Box2DContact(Box2DWorld *world, b2ContactId id, bool reverse)
+    : mWorld(world)
+    , mWorldId(world->world())
+    , mId(id)
+    , mReverse(reverse)
+{}
+
+QVariant Box2DContact::manifold() const
+{
+    // Changing workerCount recreates the native world and can reuse contact IDs.
+    if (B2_IS_NULL(mId) || !mWorld || !b2World_IsValid(mWorldId) || !b2Contact_IsValid(mId))
+        return QVariant::fromValue(nullptr);
+
+    const auto data = b2Contact_GetData(mId);
+    const auto &manifold = data.manifold;
+    if (!manifold.pointCount)
+        return QVariant::fromValue(nullptr);
+
+    // Match Box2D's hit events. A static body's anchor stays in place during the step.
+    const auto bodyA = b2Shape_GetBody(data.shapeIdA);
+    const auto bodyB = b2Shape_GetBody(data.shapeIdB);
+    const bool useB = b2Body_GetType(bodyA) != b2_staticBody
+            && b2Body_GetType(bodyB) == b2_staticBody;
+    const auto center = b2Body_GetWorldCenter(useB ? bodyB : bodyA);
+    QVariantList points;
+    points.reserve(manifold.pointCount);
+    for (int i = 0; i < manifold.pointCount; ++i) {
+        const auto &p = manifold.points[i];
+        const auto position = b2OffsetPos(center, useB ? p.anchorB : p.anchorA);
+        points.append(QVariantMap{
+            {QStringLiteral("position"), mWorld->toPixels(position)},
+            {QStringLiteral("anchor"), mWorld->toPixels(mReverse ? p.anchorB : p.anchorA)},
+            {QStringLiteral("otherAnchor"), mWorld->toPixels(mReverse ? p.anchorA : p.anchorB)},
+            {QStringLiteral("separation"), mWorld->toPixels(p.separation)},
+            {QStringLiteral("normalImpulse"), p.normalImpulse},
+            {QStringLiteral("tangentImpulse"), p.tangentImpulse},
+            {QStringLiteral("totalNormalImpulse"), p.totalNormalImpulse},
+            {QStringLiteral("normalVelocity"), p.normalVelocity},
+            {QStringLiteral("id"), p.id},
+            {QStringLiteral("persisted"), p.persisted},
+        });
+    }
+
+    const QPointF normal = invertY(manifold.normal);
+    return QVariantMap{
+        {QStringLiteral("normal"), mReverse ? -normal : normal},
+        {QStringLiteral("rollingImpulse"), mReverse ? -manifold.rollingImpulse : manifold.rollingImpulse},
+        {QStringLiteral("points"), points},
+    };
+}
+
 Box2DFixture::Box2DFixture(QObject *parent) :
     QObject(parent)
 {

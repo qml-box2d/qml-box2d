@@ -63,8 +63,9 @@ struct ContactEvent
     Type type;
     b2ShapeId a;
     b2ShapeId b;
+    b2ContactId contactId = {};
     QPointF point = {};
-    QPointF normal = {};
+    b2Vec2 normal = {};
     float speed = 0;
 };
 
@@ -77,16 +78,16 @@ QList<ContactEvent> contactEvents(const Box2DWorld &world)
                    + sensors.beginCount + sensors.endCount);
     for (int i = 0; i < contacts.beginCount; ++i) {
         const auto &e = contacts.beginEvents[i];
-        events.append({ContactEvent::Begin, e.shapeIdA, e.shapeIdB});
+        events.append({ContactEvent::Begin, e.shapeIdA, e.shapeIdB, e.contactId});
     }
     for (int i = 0; i < contacts.endCount; ++i) {
         const auto &e = contacts.endEvents[i];
-        events.append({ContactEvent::End, e.shapeIdA, e.shapeIdB});
+        events.append({ContactEvent::End, e.shapeIdA, e.shapeIdB, e.contactId});
     }
     for (int i = 0; i < contacts.hitCount; ++i) {
         const auto &e = contacts.hitEvents[i];
-        events.append({ContactEvent::Hit, e.shapeIdA, e.shapeIdB,
-                       world.toPixels(e.point), invertY(e.normal), e.approachSpeed});
+        events.append({ContactEvent::Hit, e.shapeIdA, e.shapeIdB, e.contactId,
+                       world.toPixels(e.point), e.normal, e.approachSpeed});
     }
     for (int i = 0; i < sensors.beginCount; ++i) {
         const auto &e = sensors.beginEvents[i];
@@ -99,7 +100,7 @@ QList<ContactEvent> contactEvents(const Box2DWorld &world)
     return events;
 }
 
-void deliver(const ContactEvent &event, bool reverse)
+void deliver(Box2DWorld *world, const ContactEvent &event, bool reverse)
 {
     // End events can refer to destroyed shapes. A handler can also replace
     // either fixture before the other participant receives the same event.
@@ -108,12 +109,15 @@ void deliver(const ContactEvent &event, bool reverse)
     if (!a || !b)
         return;
 
+    const Box2DContact contact(world, event.contactId, reverse);
     switch (event.type) {
-    case ContactEvent::Begin: emit a->beginContact(b); break;
-    case ContactEvent::End: emit a->endContact(b); break;
-    case ContactEvent::Hit:
-        emit a->hit(b, event.point, reverse ? -event.normal : event.normal, event.speed);
+    case ContactEvent::Begin: emit a->beginContact(b, contact); break;
+    case ContactEvent::End: emit a->endContact(b, contact); break;
+    case ContactEvent::Hit: {
+        const auto normal = invertY(event.normal);
+        emit a->hit(b, event.point, reverse ? -normal : normal, event.speed, contact);
         break;
+    }
     }
 }
 } // namespace
@@ -485,9 +489,9 @@ void Box2DWorld::step()
     for (const auto &event : events) {
         if (!mEnableContactEvents)
             break;
-        deliver(event, false);
+        deliver(this, event, false);
         if (mEnableContactEvents)
-            deliver(event, true);
+            deliver(this, event, true);
     }
     for (auto id : std::as_const(overloaded)) {
         if (b2Joint_IsValid(id))

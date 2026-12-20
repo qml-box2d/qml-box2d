@@ -40,6 +40,24 @@ class Box2DBody;
 class Box2DWorld;
 Q_MOC_INCLUDE("box2dbody.h")
 
+class Box2DContact
+{
+    Q_GADGET
+    QML_VALUE_TYPE(contact)
+
+public:
+    Box2DContact() = default;
+    Box2DContact(Box2DWorld *world, b2ContactId id, bool reverse);
+
+    Q_INVOKABLE QVariant manifold() const;
+
+private:
+    QPointer<Box2DWorld> mWorld;
+    b2WorldId mWorldId = {};
+    b2ContactId mId = {};
+    bool mReverse = false;
+};
+
 class Box2DFixture : public QObject
 {
     Q_OBJECT
@@ -142,9 +160,10 @@ signals:
     void collidesWithChanged();
     void groupIndexChanged();
 
-    void beginContact(Box2DFixture *other);
-    void endContact(Box2DFixture *other);
-    void hit(Box2DFixture *other, QPointF point, QPointF normal, float approachSpeed);
+    void beginContact(Box2DFixture *other, const Box2DContact &contact);
+    void endContact(Box2DFixture *other, const Box2DContact &contact);
+    void hit(Box2DFixture *other, QPointF point, QPointF normal, float approachSpeed,
+             const Box2DContact &contact);
 
 protected:
     virtual void createShape() = 0;

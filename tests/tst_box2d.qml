@@ -178,6 +178,7 @@ Item {
             property alias world: physicsWorld
             property alias item: item
             property alias anchor: obstacle
+            property alias wall: wall
             property alias body: body
             property alias box: box
             property alias ray: ray
@@ -212,7 +213,7 @@ Item {
             Body {
                 id: obstacle
                 world: physicsWorld
-                Box { x: 200; y: 50; width: 20; height: 20 }
+                Box { id: wall; x: 200; y: 50; width: 20; height: 20 }
             }
             RayCast {
                 id: ray
@@ -457,6 +458,9 @@ Item {
 
         function test_pairs(data) {
             const scene = createTemporaryObject(queryScene, root)
+            let begin, end
+            scene.box.beginContact.connect((other, contact) => { begin = contact })
+            scene.box.endContact.connect((other, contact) => { end = contact })
             scene.box.sensor = data.sensor
             scene.box.collidesWith = Fixture.None
             scene.item.x = 185
@@ -466,9 +470,83 @@ Item {
             for (let i = 0; i < 3; ++i)
                 scene.world.step()
             compare(scene.begins, 1)
+            if (data.sensor)
+                compare(begin.manifold(), null)
+            else
+                verify(begin.manifold() !== null)
             scene.item.x = 100
             scene.world.step()
             compare(scene.ends, 1)
+            compare(begin.manifold(), null)
+            compare(end.manifold(), null)
+        }
+
+        function test_manifold() {
+            const scene = createTemporaryObject(queryScene, root)
+            let moving, fixed
+            scene.box.beginContact.connect((other, contact) => { moving = contact })
+            scene.wall.beginContact.connect((other, contact) => { fixed = contact })
+            scene.item.x = 200
+            scene.item.y = 30
+            scene.world.step()
+            const a = moving.manifold()
+            const b = fixed.manifold()
+            comparePoint(a.normal, Qt.point(0, 1), 0.001)
+            comparePoint(b.normal, Qt.point(0, -1), 0.001)
+            compare(a.points.length, 2)
+            compare(b.points.length, 2)
+            for (let i = 0; i < 2; ++i) {
+                const p = a.points[i]
+                comparePoint(p.position, b.points[i].position, 0.001)
+                comparePoint(p.anchor, b.points[i].otherAnchor, 0.001)
+                fuzzyCompare(p.position.y, 50, 0.01)
+                fuzzyCompare(p.separation, 0, 0.01)
+                compare(p.persisted, false)
+            }
+            fuzzyCompare(Math.abs(a.points[0].position.x - a.points[1].position.x), 20, 0.01)
+            scene.world.step()
+            verify(moving.manifold().points[0].persisted)
+            compare(a.points[0].persisted, false)
+            scene.body.world = null
+            compare(moving.manifold(), null)
+            compare(fixed.manifold(), null)
+        }
+
+        function test_contactOutlivesWorld() {
+            const scene = createTemporaryObject(queryScene, root)
+            let saved
+            scene.box.beginContact.connect((other, contact) => { saved = contact })
+            scene.item.x = 185
+            scene.world.step()
+            verify(saved.manifold() !== null)
+            scene.destroy()
+            tryVerify(() => saved.manifold() === null)
+
+            // A new world can reuse both the world slot and the contact ID.
+            const next = createTemporaryObject(queryScene, root)
+            next.item.x = 185
+            next.world.step()
+            compare(next.begins, 1)
+            compare(saved.manifold(), null)
+        }
+
+        function test_contactOutlivesWorkerChange() {
+            const scene = createTemporaryObject(queryScene, root)
+            let latest
+            scene.box.beginContact.connect((other, contact) => { latest = contact })
+            scene.item.x = 185
+            scene.world.step()
+            const first = latest
+            verify(first.manifold() !== null)
+            scene.body.world = null
+            scene.anchor.world = null
+            scene.world.workerCount = 2
+            scene.body.world = scene.world
+            scene.anchor.world = scene.world
+            scene.world.step()
+            compare(scene.begins, 2)
+            verify(latest.manifold() !== null)
+            compare(first.manifold(), null)
         }
 
         function test_rayClipping() {
@@ -561,8 +639,10 @@ Item {
         function test_hit() {
             const scene = createTemporaryObject(queryScene, root)
             let speed = 0
-            scene.box.hit.connect((other, point, normal, approachSpeed) => {
+            let impact
+            scene.box.hit.connect((other, point, normal, approachSpeed, contact) => {
                 speed = approachSpeed
+                impact = contact.manifold()
                 comparePoint(normal, Qt.point(1, 0), 0.01)
                 fuzzyCompare(point.x, 200, 1)
             })
@@ -570,6 +650,8 @@ Item {
             for (let i = 0; i < 60; ++i)
                 scene.world.step()
             fuzzyCompare(speed, 5, 0.1)
+            comparePoint(impact.normal, Qt.point(1, 0), 0.01)
+            verify(impact.points.some(p => p.totalNormalImpulse > 0))
         }
 
         function test_conveyor() {

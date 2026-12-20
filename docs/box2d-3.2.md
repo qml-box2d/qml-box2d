@@ -66,12 +66,43 @@ end event. Sensors also use `beginContact` and `endContact`.
 
 The mutable `Contact` object and `World.preSolve` and `postSolve` signals
 are gone. For conveyor belts, set `Fixture.tangentSpeed` in metres per
-second. For impacts, handle `Fixture.hit(other, point, normal, approachSpeed)`.
-The normal points towards the other fixture. The speed is in metres per
+second. For impacts, handle `Fixture.hit`. The point is in pixels and the
+normal points towards the other fixture. The speed is in metres per
 second. Set `World.hitEventThreshold` to adjust the speed threshold.
 Fixtures can opt into Box2D's `enableContactEvents`, `enableSensorEvents`
 and `enableHitEvents` independently. All three default to true. For
 contacts, either participant can request events for the pair.
+
+`beginContact(other, contact)`, `endContact(other, contact)` and
+`hit(other, point, normal, approachSpeed, contact)` pass a contact handle
+as their last argument. Existing handlers can ignore it. Call
+`contact.manifold()` to read the current solver data on demand.
+
+```qml
+onBeginContact: (other, contact) => {
+    const manifold = contact.manifold()
+    if (manifold) {
+        for (const point of manifold.points)
+            console.log(point.position, point.totalNormalImpulse)
+    }
+}
+```
+
+You can keep the handle and query it again after each step. Each call
+returns a snapshot, or `null` for sensors, expired contacts and contacts
+without points. An earlier handler may already have removed the contact.
+By `endContact` the points are usually gone.
+
+The manifold contains a unit `normal` towards the other fixture,
+`rollingImpulse` and one or two `points`. Each point has a world
+`position`, `separation` and offsets from the two centres of mass
+(`anchor` and `otherAnchor`), all in pixels. As with hit events, the
+position is reconstructed from an anchor and can lag a moving pair.
+Use `id` and `persisted` to track points across steps. Box2D can report
+speculative points, so check `totalNormalImpulse` for an interaction.
+The other solver values are `normalImpulse`, `tangentImpulse` and the
+pre-solve `normalVelocity` in metres per second. Enable hit events for
+reliable velocity data.
 
 `RayCast.fixtureReported` now supplies a unit normal. The hit point still
 uses pixels. Inside the handler, set `maxFraction` to zero to stop or to
