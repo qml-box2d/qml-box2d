@@ -18,5 +18,5 @@ PhysicsItem {
         restitution: 0.5
     }
 
-    Image { anchors.fill: parent; source: "woodenbox.png" }
+    Image { anchors.fill: parent; source: "../shared/images/woodenbox.png" }
 }

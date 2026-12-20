@@ -5,7 +5,7 @@ import "../shared"
 ImageBoxBody {
     world: physicsWorld
 
-    source: "images/wall.jpg"
+    source: "../shared/images/wall.jpg"
     fillMode: Image.Tile
 
     friction: 1

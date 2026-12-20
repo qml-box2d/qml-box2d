@@ -6,7 +6,7 @@ Image {
     width: 640
     height: 480
 
-    source: "background.png"
+    source: "../shared/images/background.png"
 
     World { id: physicsWorld }
 

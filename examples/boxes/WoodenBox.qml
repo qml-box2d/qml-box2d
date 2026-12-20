@@ -4,7 +4,7 @@ import "../shared"
 
 ImageBoxBody {
     id: woodenBox
-    source: "woodenbox.png"
+    source: "../shared/images/woodenbox.png"
 
     bodyType: Body.Dynamic
     world: physicsWorld

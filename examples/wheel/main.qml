@@ -172,7 +172,7 @@ Rectangle {
             restitution: 0.8
         }
         Image {
-            source: "images/wheel.png"
+            source: "../shared/images/wheel.png"
             anchors.fill: parent
         }
     }
@@ -191,7 +191,7 @@ Rectangle {
             restitution: 0.8
         }
         Image {
-            source: "images/wheel.png"
+            source: "../shared/images/wheel.png"
             anchors.fill: parent
         }
     }
