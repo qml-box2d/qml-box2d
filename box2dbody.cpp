@@ -110,8 +110,10 @@ void Box2DBody::setBodyType(BodyType bodyType)
         return;
 
     mBodyDef.type = static_cast<b2BodyType>(bodyType);
-    if (mBody)
+    if (mBody) {
         mBody->SetType(mBodyDef.type);
+        syncAwake();
+    }
 
     emit bodyTypeChanged();
 }
@@ -134,8 +136,10 @@ void Box2DBody::setSleepingAllowed(bool sleepingAllowed)
         return;
 
     mBodyDef.allowSleep = sleepingAllowed;
-    if (mBody)
+    if (mBody) {
         mBody->SetSleepingAllowed(sleepingAllowed);
+        syncAwake();
+    }
 
     emit sleepingAllowedChanged();
 }
@@ -160,11 +164,12 @@ void Box2DBody::setEnabled(bool enabled)
     mBodyDef.enabled = enabled;
     if (mBody)
         mBody->SetEnabled(enabled);
+    emit enabledChanged();
 }
 
 bool Box2DBody::isAwake() const
 {
-    return mBody ? mBody->IsAwake() : mBodyDef.awake;
+    return mBody ? mBody->IsAwake() : mLastAwake;
 }
 
 void Box2DBody::setAwake(bool awake)
@@ -172,6 +177,16 @@ void Box2DBody::setAwake(bool awake)
     mBodyDef.awake = awake;
     if (mBody)
         mBody->SetAwake(awake);
+    syncAwake();
+}
+
+void Box2DBody::syncAwake()
+{
+    const bool awake = mBody ? mBody->IsAwake() : mBodyDef.awake;
+    if (mLastAwake != awake) {
+        mLastAwake = awake;
+        emit awakeChanged();
+    }
 }
 
 QPointF Box2DBody::linearVelocity() const
@@ -187,8 +202,10 @@ void Box2DBody::setLinearVelocity(const QPointF &velocity)
         return;
 
     mBodyDef.linearVelocity = invertY(velocity);
-    if (mBody)
+    if (mBody) {
         mBody->SetLinearVelocity(mBodyDef.linearVelocity);
+        syncAwake();
+    }
 
     emit linearVelocityChanged();
 }
@@ -206,8 +223,10 @@ void Box2DBody::setAngularVelocity(float velocity)
         return;
 
     mBodyDef.angularVelocity = toRadians(velocity);
-    if (mBody)
+    if (mBody) {
         mBody->SetAngularVelocity(mBodyDef.angularVelocity);
+        syncAwake();
+    }
 
     emit angularVelocityChanged();
 }
@@ -313,6 +332,7 @@ void Box2DBody::createBody()
     mTransformDirty = false;
     for (Box2DFixture *fixture : std::as_const(mFixtures))
         fixture->initialize(this);
+    syncAwake();
     emit bodyCreated();
 }
 
@@ -368,7 +388,10 @@ void Box2DBody::setWorld(Box2DWorld *world)
     }
 
     mWorld = world;
-    createBody();
+    if (world)
+        createBody();
+    else
+        syncAwake();
     emit worldChanged();
 }
 
@@ -414,20 +437,26 @@ void Box2DBody::updateTransform()
 void Box2DBody::applyLinearImpulse(const QPointF &impulse,
                                    const QPointF &point)
 {
-    if (mBody)
+    if (mBody) {
         mBody->ApplyLinearImpulse(invertY(impulse), mWorld->toMeters(point), true);
+        syncAwake();
+    }
 }
 
 void Box2DBody::applyAngularImpulse(qreal impulse)
 {
-    if (mBody)
+    if (mBody) {
         mBody->ApplyAngularImpulse(impulse, true);
+        syncAwake();
+    }
 }
 
 void Box2DBody::applyTorque(qreal torque)
 {
-    if (mBody)
+    if (mBody) {
         mBody->ApplyTorque(torque, true);
+        syncAwake();
+    }
 }
 
 QPointF Box2DBody::getWorldCenter() const
@@ -446,14 +475,18 @@ QPointF Box2DBody::getLocalCenter() const
 
 void Box2DBody::applyForce(const QPointF &force, const QPointF &point)
 {
-    if (mBody)
+    if (mBody) {
         mBody->ApplyForce(invertY(force), mWorld->toMeters(point), true);
+        syncAwake();
+    }
 }
 
 void Box2DBody::applyForceToCenter(const QPointF &force)
 {
-    if (mBody)
+    if (mBody) {
         mBody->ApplyForceToCenter(invertY(force), true);
+        syncAwake();
+    }
 }
 
 float Box2DBody::getMass() const

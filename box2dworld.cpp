@@ -311,13 +311,22 @@ void Box2DWorld::step()
     b2Timer timer;
 
     // Update QML state after stepping
+    QList<QPointer<Box2DBody>> awakeChanges;
     mSynchronizing = true;
     for (b2Body *body = mWorld.GetBodyList(); body; body = body->GetNext()) {
         Box2DBody *b = toBox2DBody(body);
+        if (b->mLastAwake != body->IsAwake())
+            awakeChanges.append(b);
         if (b->isEnabled() && b->bodyType() != Box2DBody::Static && b->target())
             b->synchronize();
     }
     mSynchronizing = false;
+
+    // An awakeChanged handler may remove a body from this world.
+    for (const auto &body : std::as_const(awakeChanges)) {
+        if (body && body->world() == this)
+            body->syncAwake();
+    }
 
     mProfile->mSynchronize = timer.GetMilliseconds();
     timer.Reset();

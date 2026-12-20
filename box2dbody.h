@@ -55,8 +55,8 @@ class Box2DBody : public QObject, public QQmlParserStatus
     Q_PROPERTY(bool bullet READ isBullet WRITE setBullet NOTIFY bulletChanged)
     Q_PROPERTY(bool sleepingAllowed READ sleepingAllowed WRITE setSleepingAllowed NOTIFY sleepingAllowedChanged)
     Q_PROPERTY(bool fixedRotation READ fixedRotation WRITE setFixedRotation NOTIFY fixedRotationChanged)
-    Q_PROPERTY(bool enabled READ isEnabled WRITE setEnabled)
-    Q_PROPERTY(bool awake READ isAwake WRITE setAwake)
+    Q_PROPERTY(bool enabled READ isEnabled WRITE setEnabled NOTIFY enabledChanged)
+    Q_PROPERTY(bool awake READ isAwake WRITE setAwake NOTIFY awakeChanged)
     Q_PROPERTY(QPointF linearVelocity READ linearVelocity WRITE setLinearVelocity NOTIFY linearVelocityChanged)
     Q_PROPERTY(float angularVelocity READ angularVelocity WRITE setAngularVelocity NOTIFY angularVelocityChanged)
     Q_PROPERTY(QQmlListProperty<Box2DFixture> fixtures READ fixtures)
@@ -155,6 +155,8 @@ signals:
     void bulletChanged();
     void sleepingAllowedChanged();
     void fixedRotationChanged();
+    void enabledChanged();
+    void awakeChanged();
     void linearVelocityChanged();
     void angularVelocityChanged();
     void bodyCreated();
@@ -162,6 +164,8 @@ signals:
     void positionChanged();
 
 private:
+    friend class Box2DWorld;
+    void syncAwake();
     void markTransformDirty();
     void onWorldPixelsPerMeterChanged();
 
@@ -171,6 +175,7 @@ private:
     QPointer<QQuickItem> mTarget;
     b2Body *mBody;
     b2BodyDef mBodyDef;
+    bool mLastAwake = mBodyDef.awake;
     bool mComponentComplete;
     bool mTransformDirty;
     bool mCreatePending;
