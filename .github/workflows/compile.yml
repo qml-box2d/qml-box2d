@@ -49,7 +49,6 @@ jobs:
             os: windows-latest
             qt: '6.5.3'
             arch: win64_mingw
-            compiler_flags: -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -72,7 +71,7 @@ jobs:
           CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
           CMAKE_GENERATOR: Ninja
           CMAKE_CXX_COMPILER_LAUNCHER: ${{ runner.os == 'Linux' && 'ccache' || '' }}
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.compiler_flags }}
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
         run: cmake --build build --parallel
