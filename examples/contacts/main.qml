@@ -138,7 +138,7 @@ Rectangle {
             }
             Image {
                 anchors.fill: parent
-                source: "images/wheel.png"
+                source: "../shared/images/wheel.png"
             }
         }
 
@@ -154,7 +154,7 @@ Rectangle {
             }
             Image {
                 anchors.fill: parent
-                source: "images/wheel.png"
+                source: "../shared/images/wheel.png"
             }
         }
 

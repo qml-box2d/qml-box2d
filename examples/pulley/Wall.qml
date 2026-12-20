@@ -11,7 +11,7 @@ PhysicsItem {
         density: 1
     }
     Image {
-        source: "images/wall.jpg"
+        source: "../shared/images/wall.jpg"
         fillMode: Image.Tile
         anchors.fill: parent
     }

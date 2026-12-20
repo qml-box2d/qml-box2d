@@ -1,25 +1,15 @@
 <RCC>
     <qresource prefix="/qt/qml/Box2DExamples">
-        <file>accelerometer/background.png</file>
-        <file>accelerometer/woodenbox.png</file>
-        <file>boxes/background.png</file>
-        <file>boxes/woodenbox.png</file>
         <file>cannon/images/cannon.png</file>
         <file>cannon/images/cannon_base.png</file>
-        <file>cannon/images/wall.jpg</file>
         <file>cannon/sounds/cannon.wav</file>
         <file>cannon/sounds/gear.wav</file>
-        <file>contacts/images/wall.jpg</file>
-        <file>contacts/images/wheel.png</file>
         <file>demolition/images/background.png</file>
         <file>demolition/images/brickwall.png</file>
         <file>demolition/images/plate.png</file>
         <file>demolition/images/skyline.png</file>
         <file>demolition/images/wheel.png</file>
         <file>demolition/images/woodenbox.png</file>
-        <file>fixtures/images/wall.jpg</file>
-        <file>friction/images/wall.jpg</file>
-        <file>gear/images/wall.jpg</file>
         <file>monera/images/coral.png</file>
         <file>monera/images/coral2.png</file>
         <file>monera/images/fungus.png</file>
@@ -30,13 +20,10 @@
         <file>monera/images/spikes.png</file>
         <file>motorjoint/images/boat.png</file>
         <file>motorjoint/images/wave.png</file>
-        <file>mouse/images/wall.jpg</file>
-        <file>pulley/images/wall.jpg</file>
-        <file>raycast/images/wall.jpg</file>
-        <file>rope/images/wall.jpg</file>
-        <file>weld/images/wall.jpg</file>
+        <file>shared/images/background.png</file>
+        <file>shared/images/wall.jpg</file>
+        <file>shared/images/wheel.png</file>
+        <file>shared/images/woodenbox.png</file>
         <file>wheel/images/arrow.png</file>
-        <file>wheel/images/wall.jpg</file>
-        <file>wheel/images/wheel.png</file>
     </qresource>
 </RCC>

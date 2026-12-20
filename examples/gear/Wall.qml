@@ -3,7 +3,7 @@ import Box2D 2.0
 import "../shared"
 
 ImageBoxBody {
-    source: "images/wall.jpg"
+    source: "../shared/images/wall.jpg"
     fillMode: Image.Tile
 
     world: physicsWorld
