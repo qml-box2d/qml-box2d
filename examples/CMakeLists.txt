@@ -40,6 +40,8 @@ set(scene_files
     cannon/Wall.qml
     cannon/main.qml
 
+    character/main.qml
+
     contacts/Wall.qml
     contacts/main.qml
 
@@ -60,11 +62,10 @@ set(scene_files
     friction/Wall.qml
     friction/main.qml
 
-    gear/Wall.qml
-    gear/main.qml
-
     impulse/Ball.qml
     impulse/impulse.qml
+
+    kinematic/main.qml
 
     monera/SpeciesInfo.qml
     monera/SpeciesModel.qml
@@ -86,11 +87,10 @@ set(scene_files
     prismatic/Square.qml
     prismatic/prismatic.qml
 
-    pulley/Wall.qml
-    pulley/main.qml
-
     raycast/Wall.qml
     raycast/main.qml
+
+    replay/main.qml
 
     revolute/revolute.qml
 
@@ -102,9 +102,13 @@ set(scene_files
 
     shared/BoxBody.qml
     shared/ChainBody.qml
+    shared/CharacterCourse.qml
     shared/CircleBody.qml
+    shared/DemoButton.qml
+    shared/DemoPanel.qml
     shared/EdgeBody.qml
     shared/ImageBoxBody.qml
+    shared/ParameterSlider.qml
     shared/PhysicsItem.qml
     shared/PolygonBody.qml
     shared/RectangleBoxBody.qml
@@ -115,6 +119,8 @@ set(scene_files
 
     wheel/Wall.qml
     wheel/main.qml
+
+    wind/main.qml
 )
 
 # Scene-local types such as Wall and WoodenBox can have the same name.

@@ -1,9 +1,10 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Item {
     id: screen
+    property alias debugView: debugDraw
     width: 800
     height: 600
     focus: true
@@ -94,6 +95,7 @@ Item {
     // Debug
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         opacity: 0.75
         visible: false

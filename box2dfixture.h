@@ -29,6 +29,7 @@
 #define BOX2DFIXTURE_H
 
 #include <QPointer>
+#include <QVarLengthArray>
 #include <QtQml/qqmlregistration.h>
 #include <QQuickItem>
 #include <QFlags>
@@ -36,7 +37,26 @@
 #include <box2d/box2d.h>
 
 class Box2DBody;
+class Box2DWorld;
 Q_MOC_INCLUDE("box2dbody.h")
+
+class Box2DContact
+{
+    Q_GADGET
+    QML_VALUE_TYPE(contact)
+
+public:
+    Box2DContact() = default;
+    Box2DContact(Box2DWorld *world, b2ContactId id, bool reverse);
+
+    Q_INVOKABLE QVariant manifold() const;
+
+private:
+    QPointer<Box2DWorld> mWorld;
+    b2WorldId mWorldId = {};
+    b2ContactId mId = {};
+    bool mReverse = false;
+};
 
 class Box2DFixture : public QObject
 {
@@ -47,10 +67,18 @@ class Box2DFixture : public QObject
     Q_PROPERTY(float density READ density WRITE setDensity NOTIFY densityChanged)
     Q_PROPERTY(float friction READ friction WRITE setFriction NOTIFY frictionChanged)
     Q_PROPERTY(float restitution READ restitution WRITE setRestitution NOTIFY restitutionChanged)
+    Q_PROPERTY(float tangentSpeed READ tangentSpeed WRITE setTangentSpeed NOTIFY tangentSpeedChanged)
     Q_PROPERTY(bool sensor READ isSensor WRITE setSensor NOTIFY sensorChanged)
     Q_PROPERTY(CategoryFlags categories READ categories WRITE setCategories NOTIFY categoriesChanged)
     Q_PROPERTY(CategoryFlags collidesWith READ collidesWith WRITE setCollidesWith NOTIFY collidesWithChanged)
+    Q_PROPERTY(QString categoryBits READ categoryBits WRITE setCategoryBits NOTIFY categoriesChanged)
+    Q_PROPERTY(QString maskBits READ maskBits WRITE setMaskBits NOTIFY collidesWithChanged)
     Q_PROPERTY(int groupIndex READ groupIndex WRITE setGroupIndex NOTIFY groupIndexChanged)
+
+    Q_PROPERTY(float rollingResistance READ rollingResistance WRITE setRollingResistance NOTIFY rollingResistanceChanged)
+    Q_PROPERTY(bool enableSensorEvents READ enableSensorEvents WRITE setEnableSensorEvents NOTIFY enableSensorEventsChanged)
+    Q_PROPERTY(bool enableContactEvents READ enableContactEvents WRITE setEnableContactEvents NOTIFY enableContactEventsChanged)
+    Q_PROPERTY(bool enableHitEvents READ enableHitEvents WRITE setEnableHitEvents NOTIFY enableHitEventsChanged)
 
 public:
     explicit Box2DFixture(QObject *parent = nullptr);
@@ -75,6 +103,9 @@ public:
     float restitution() const;
     void setRestitution(float restitution);
 
+    float tangentSpeed() const { return mFixtureDef.material.tangentSpeed; }
+    void setTangentSpeed(float speed);
+
     bool isSensor() const;
     void setSensor(bool sensor);
 
@@ -84,32 +115,67 @@ public:
     CategoryFlags collidesWith() const;
     void setCollidesWith(CategoryFlags layers);
 
+    QString categoryBits() const;
+    void setCategoryBits(const QString &bits);
+    QString maskBits() const;
+    void setMaskBits(const QString &bits);
+
     int groupIndex() const;
     void setGroupIndex(int groupIndex);
 
     void initialize(Box2DBody *body);
     void recreateFixture();
-    void nullifyFixture() { mFixture = nullptr; }
+    void nullifyFixture() { mShapes.clear(); mChain = {}; }
 
     Q_INVOKABLE Box2DBody *getBody() const;
 
+    float rollingResistance() const { return mFixtureDef.material.rollingResistance; }
+    void setRollingResistance(float value);
+
+    bool enableSensorEvents() const { return mFixtureDef.enableSensorEvents; }
+    void setEnableSensorEvents(bool value);
+
+    bool enableContactEvents() const { return mFixtureDef.enableContactEvents; }
+    void setEnableContactEvents(bool value);
+
+    bool enableHitEvents() const { return mFixtureDef.enableHitEvents; }
+    void setEnableHitEvents(bool value);
+
+    Q_INVOKABLE void applyWind(QPointF wind, float drag, float lift, bool wake = true);
+    Q_INVOKABLE bool contains(QPointF point) const;
+    Q_INVOKABLE QPointF closestPoint(QPointF point) const;
+    Q_INVOKABLE QList<Box2DFixture *> sensorOverlaps() const;
+
 signals:
+    void rollingResistanceChanged();
+    void enableSensorEventsChanged();
+    void enableContactEventsChanged();
+    void enableHitEventsChanged();
     void densityChanged();
     void frictionChanged();
     void restitutionChanged();
+    void tangentSpeedChanged();
     void sensorChanged();
     void categoriesChanged();
     void collidesWithChanged();
     void groupIndexChanged();
 
-    void beginContact(Box2DFixture *other);
-    void endContact(Box2DFixture *other);
+    void beginContact(Box2DFixture *other, const Box2DContact &contact);
+    void endContact(Box2DFixture *other, const Box2DContact &contact);
+    void hit(Box2DFixture *other, QPointF point, QPointF normal, float approachSpeed,
+             const Box2DContact &contact);
 
 protected:
-    virtual b2Shape *createShape() = 0;
+    virtual void createShape() = 0;
+    void destroyShape();
+    void updateMaterial();
+    void updateFilter();
 
-    b2Fixture *mFixture;
-    b2FixtureDef mFixtureDef;
+    void addShape(b2ShapeId shape);
+
+    QVarLengthArray<b2ShapeId, 1> mShapes;
+    b2ChainId mChain = {};
+    b2ShapeDef mFixtureDef = b2DefaultShapeDef();
     QPointer<Box2DBody> mBody;
 };
 
@@ -125,6 +191,8 @@ class Box2DBox : public Box2DFixture
     Q_PROPERTY(qreal width READ width WRITE setWidth NOTIFY widthChanged)
     Q_PROPERTY(qreal height READ height WRITE setHeight NOTIFY heightChanged)
     Q_PROPERTY(qreal rotation READ rotation WRITE setRotation NOTIFY rotationChanged)
+
+    Q_PROPERTY(float radius READ radius WRITE setRadius NOTIFY radiusChanged)
 
 public:
     explicit Box2DBox(QQuickItem *parent = nullptr)
@@ -149,7 +217,11 @@ public:
     qreal rotation() const { return mRotation; }
     void setRotation(qreal rotation);
 
+    float radius() const { return mRadius; }
+    void setRadius(float value);
+
 signals:
+    void radiusChanged();
     void xChanged();
     void yChanged();
     void widthChanged();
@@ -157,11 +229,10 @@ signals:
     void rotationChanged();
 
 protected:
-    void geometryChanged(const QRectF &newGeometry, const QRectF &oldGeometry);
-
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
+    float mRadius = 0;
     QPointF mPosition;
     QSizeF mSize;
     qreal mRotation;
@@ -201,7 +272,7 @@ signals:
     void radiusChanged();
 
 protected:
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
     QPointF mPosition;
@@ -209,12 +280,51 @@ private:
 };
 
 
+class Box2DCapsule : public Box2DFixture
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(Capsule)
+
+    Q_PROPERTY(float radius READ radius WRITE setRadius NOTIFY radiusChanged)
+    Q_PROPERTY(QPointF point1 READ point1 WRITE setPoint1 NOTIFY point1Changed)
+    Q_PROPERTY(QPointF point2 READ point2 WRITE setPoint2 NOTIFY point2Changed)
+
+public:
+    using Box2DFixture::Box2DFixture;
+
+    float radius() const { return mRadius; }
+    void setRadius(float value);
+
+    b2Capsule geometry(const Box2DWorld &world) const;
+
+    QPointF point1() const { return mPoint1; }
+    void setPoint1(QPointF value);
+
+    QPointF point2() const { return mPoint2; }
+    void setPoint2(QPointF value);
+
+signals:
+    void radiusChanged();
+    void point1Changed();
+    void point2Changed();
+
+protected:
+    void createShape() override;
+
+private:
+    float mRadius = 0;
+    QPointF mPoint1;
+    QPointF mPoint2;
+};
+
 class Box2DPolygon : public Box2DFixture
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(Polygon)
 
     Q_PROPERTY(QVariantList vertices READ vertices WRITE setVertices NOTIFY verticesChanged)
+
+    Q_PROPERTY(float radius READ radius WRITE setRadius NOTIFY radiusChanged)
 
 public:
     explicit Box2DPolygon(QQuickItem *parent = nullptr) :
@@ -224,13 +334,18 @@ public:
     QVariantList vertices() const { return mVertices; }
     void setVertices(const QVariantList &vertices);
 
+    float radius() const { return mRadius; }
+    void setRadius(float value);
+
 signals:
+    void radiusChanged();
     void verticesChanged();
 
 protected:
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
+    float mRadius = 0;
     QVariantList mVertices;
 };
 
@@ -241,6 +356,7 @@ class Box2DChain : public Box2DFixture
     QML_NAMED_ELEMENT(Chain)
 
     Q_PROPERTY(QVariantList vertices READ vertices WRITE setVertices NOTIFY verticesChanged)
+    Q_PROPERTY(bool loose READ loose WRITE setLoose NOTIFY looseChanged)
     Q_PROPERTY(bool loop READ loop WRITE setLoop NOTIFY loopChanged)
     Q_PROPERTY(QPointF prevVertex READ prevVertex WRITE setPrevVertex NOTIFY prevVertexChanged)
     Q_PROPERTY(QPointF nextVertex READ nextVertex WRITE setNextVertex NOTIFY nextVertexChanged)
@@ -250,6 +366,9 @@ public:
 
     QVariantList vertices() const { return mVertices; }
     void setVertices(const QVariantList &vertices);
+
+    bool loose() const { return mLoose; }
+    void setLoose(bool loose);
 
     bool loop() const { return mLoop; }
     void setLoop(bool loop);
@@ -262,17 +381,19 @@ public:
 
 signals:
     void verticesChanged();
+    void looseChanged();
     void loopChanged();
     void prevVertexChanged();
     void nextVertexChanged();
 
 protected:
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
     QVariantList mVertices;
     QPointF mPrevVertex;
     QPointF mNextVertex;
+    bool mLoose = false;
     bool mLoop;
     bool mPrevVertexFlag;
     bool mNextVertexFlag;
@@ -298,20 +419,18 @@ signals:
     void verticesChanged();
 
 protected:
-    b2Shape *createShape() override;
+    void createShape() override;
 
 private:
     QVariantList mVertices;
 };
 
 
-/**
- * Convenience function to get the Box2DFixture wrapping a b2Fixture.
- */
-inline Box2DFixture *toBox2DFixture(b2Fixture *fixture)
+inline Box2DFixture *toBox2DFixture(b2ShapeId shape)
 {
-    return reinterpret_cast<Box2DFixture*>(fixture->GetUserData().pointer);
+    if (!b2Shape_IsValid(shape))
+        return nullptr;
+    return static_cast<Box2DFixture *>(b2Shape_GetUserData(shape));
 }
-
 
 #endif // BOX2DFIXTURE_H

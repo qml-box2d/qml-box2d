@@ -65,6 +65,13 @@ class Box2DBody : public QObject, public QQmlParserStatus
     Q_INTERFACES(QQmlParserStatus)
     Q_CLASSINFO("DefaultProperty", "fixtures")
 
+    Q_PROPERTY(bool fixedX READ fixedX WRITE setFixedX NOTIFY fixedXChanged)
+    Q_PROPERTY(bool fixedY READ fixedY WRITE setFixedY NOTIFY fixedYChanged)
+    Q_PROPERTY(float sleepThreshold READ sleepThreshold WRITE setSleepThreshold NOTIFY sleepThresholdChanged)
+    Q_PROPERTY(float safetyFactor READ safetyFactor WRITE setSafetyFactor NOTIFY safetyFactorChanged)
+    Q_PROPERTY(bool enableContactRecycling READ enableContactRecycling WRITE setEnableContactRecycling NOTIFY enableContactRecyclingChanged)
+    Q_PROPERTY(bool allowFastRotation READ allowFastRotation WRITE setAllowFastRotation NOTIFY allowFastRotationChanged)
+
 public:
     enum BodyType {
         Static = 0,
@@ -117,7 +124,7 @@ public:
 
     QQmlListProperty<Box2DFixture> fixtures();
 
-    void synchronize();
+    void synchronize(b2WorldTransform transform);
     void nullifyBody();
 
     Q_INVOKABLE void applyForce(const QPointF &force, const QPointF &point);
@@ -141,12 +148,43 @@ public:
     void classBegin() override;
     void componentComplete() override;
 
-    b2Body *body() const;
+    b2BodyId body() const;
 
     bool transformDirty() const;
     void updateTransform();
 
+    bool fixedX() const { return mBodyDef.motionLocks.linearX; }
+    void setFixedX(bool value);
+
+    bool fixedY() const { return mBodyDef.motionLocks.linearY; }
+    void setFixedY(bool value);
+
+    float sleepThreshold() const { return mBodyDef.sleepThreshold; }
+    void setSleepThreshold(float value);
+
+    float safetyFactor() const { return mBodyDef.safetyFactor; }
+    void setSafetyFactor(float value);
+
+    bool enableContactRecycling() const { return mBodyDef.enableContactRecycling; }
+    void setEnableContactRecycling(bool value);
+
+    bool allowFastRotation() const { return mBodyDef.allowFastRotation; }
+    void setAllowFastRotation(bool value);
+
+    Q_INVOKABLE void applyLinearImpulseToCenter(QPointF impulse, bool wake = true);
+    Q_INVOKABLE void clearForces();
+    Q_INVOKABLE void wakeTouching();
+    Q_INVOKABLE void setTargetTransform(QPointF position, float angle, float timeStep, bool wake = true);
+    Q_INVOKABLE QRectF getBounds() const;
+    Q_INVOKABLE void setMassData(float mass, QPointF center, float inertia);
+
 signals:
+    void fixedXChanged();
+    void fixedYChanged();
+    void sleepThresholdChanged();
+    void safetyFactorChanged();
+    void enableContactRecyclingChanged();
+    void allowFastRotationChanged();
     void worldChanged();
     void targetChanged();
     void linearDampingChanged();
@@ -166,13 +204,15 @@ private:
     void onWorldPixelsPerMeterChanged();
 
     void createBody();
+    void destroyBody();
 
     QPointer<Box2DWorld> mWorld;
     QPointer<QQuickItem> mTarget;
-    b2Body *mBody;
-    b2BodyDef mBodyDef;
+    b2BodyId mBody = {};
+    b2BodyDef mBodyDef = b2DefaultBodyDef();
     bool mComponentComplete;
     bool mTransformDirty;
+    bool mSynchronizing = false;
     bool mCreatePending;
     QList<QPointer<Box2DFixture>> mFixtures;
 
@@ -205,22 +245,22 @@ inline Box2DBody::BodyType Box2DBody::bodyType() const
 
 inline bool Box2DBody::isBullet() const
 {
-    return mBodyDef.bullet;
+    return mBodyDef.isBullet;
 }
 
 inline bool Box2DBody::sleepingAllowed() const
 {
-    return mBodyDef.allowSleep;
+    return mBodyDef.enableSleep;
 }
 
 inline bool Box2DBody::fixedRotation() const
 {
-    return mBodyDef.fixedRotation;
+    return mBodyDef.motionLocks.angularZ;
 }
 
 inline bool Box2DBody::isEnabled() const
 {
-    return mBodyDef.enabled;
+    return mBodyDef.isEnabled;
 }
 
 inline float Box2DBody::gravityScale() const
@@ -228,7 +268,7 @@ inline float Box2DBody::gravityScale() const
     return mBodyDef.gravityScale;
 }
 
-inline b2Body *Box2DBody::body() const
+inline b2BodyId Box2DBody::body() const
 {
     return mBody;
 }
@@ -238,13 +278,5 @@ inline bool Box2DBody::transformDirty() const
     return mTarget && mTransformDirty;
 }
 
-
-/**
- * Convenience function to get the Box2DBody wrapping a b2Body.
- */
-inline Box2DBody *toBox2DBody(b2Body *body)
-{
-    return reinterpret_cast<Box2DBody*>(body->GetUserData().pointer);
-}
 
 #endif // BOX2DBODY_H

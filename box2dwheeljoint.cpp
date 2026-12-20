@@ -26,172 +26,170 @@
 
 #include "box2dwheeljoint.h"
 
-#include "box2dworld.h"
 #include "box2dbody.h"
+#include "box2dworld.h"
 
 Box2DWheelJoint::Box2DWheelJoint(QObject *parent)
-    : Box2DJoint(WheelJoint, parent)
-    , m_enableMotor(false)
-    , m_maxMotorTorque(0.0f)
-    , m_motorSpeed(0.0f)
-    , m_stiffness(0.0f)
-    , m_damping(0.0f)
-    , m_defaultLocalAnchorA(true)
-    , m_defaultLocalAnchorB(true)
-    , m_defaultLocalAxisA(true)
+    : Box2DAnchoredJoint(WheelJoint, parent)
 {
 }
 
-void Box2DWheelJoint::setLocalAnchorA(const QPointF &localAnchorA)
+void Box2DWheelJoint::setLocalAxisA(QPointF value)
 {
-    m_defaultLocalAnchorA = false;
-
-    if (m_localAnchorA == localAnchorA)
+    if (value.isNull() || mLocalAxisA == value)
         return;
-
-    m_localAnchorA = localAnchorA;
-    emit localAnchorAChanged();
-}
-
-void Box2DWheelJoint::setLocalAnchorB(const QPointF &localAnchorB)
-{
-    m_defaultLocalAnchorB = false;
-
-    if (m_localAnchorB == localAnchorB)
-        return;
-
-    m_localAnchorB = localAnchorB;
-    emit localAnchorBChanged();
-}
-
-void Box2DWheelJoint::setLocalAxisA(const QPointF &localAxisA)
-{
-    m_defaultLocalAxisA = false;
-
-    if (m_localAxisA == localAxisA)
-        return;
-
-    m_localAxisA = localAxisA;
+    mLocalAxisA = value;
+    initialize();
     emit localAxisAChanged();
 }
 
-void Box2DWheelJoint::setEnableMotor(bool enableMotor)
+void Box2DWheelJoint::setEnableSpring(bool value)
 {
-    if (m_enableMotor == enableMotor)
+    if (mEnableSpring == value)
         return;
+    mEnableSpring = value;
+    if (hasJoint()) {
+        b2WheelJoint_EnableSpring(joint(), value);
+        wakeBodies();
+    }
+    emit enableSpringChanged();
+}
 
-    m_enableMotor = enableMotor;
-    if (wheelJoint())
-        wheelJoint()->EnableMotor(enableMotor);
+void Box2DWheelJoint::setHertz(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mHertz == value)
+        return;
+    mHertz = value;
+    if (hasJoint()) {
+        b2WheelJoint_SetSpringHertz(joint(), value);
+        wakeBodies();
+    }
+    emit hertzChanged();
+}
+
+void Box2DWheelJoint::setDampingRatio(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mDampingRatio == value)
+        return;
+    mDampingRatio = value;
+    if (hasJoint()) {
+        b2WheelJoint_SetSpringDampingRatio(joint(), value);
+        wakeBodies();
+    }
+    emit dampingRatioChanged();
+}
+
+void Box2DWheelJoint::setEnableMotor(bool value)
+{
+    if (mEnableMotor == value)
+        return;
+    mEnableMotor = value;
+    if (hasJoint()) {
+        b2WheelJoint_EnableMotor(joint(), value);
+        wakeBodies();
+    }
     emit enableMotorChanged();
 }
 
-void Box2DWheelJoint::setMaxMotorTorque(float maxMotorTorque)
+void Box2DWheelJoint::setMotorSpeed(float value)
 {
-    if (m_maxMotorTorque == maxMotorTorque)
+    if (!qIsFinite(value) || mMotorSpeed == value)
         return;
-
-    m_maxMotorTorque = maxMotorTorque;
-    if (wheelJoint())
-        wheelJoint()->SetMaxMotorTorque(maxMotorTorque);
-    emit maxMotorTorqueChanged();
-}
-
-void Box2DWheelJoint::setMotorSpeed(float motorSpeed)
-{
-    if (m_motorSpeed == motorSpeed)
-        return;
-
-    m_motorSpeed = motorSpeed;
-    if (wheelJoint())
-        wheelJoint()->SetMotorSpeed(toRadians(motorSpeed));
+    mMotorSpeed = value;
+    if (hasJoint()) {
+        b2WheelJoint_SetTargetMotorSpeed(joint(), toRadians(value));
+        wakeBodies();
+    }
     emit motorSpeedChanged();
 }
 
-void Box2DWheelJoint::setStiffness(float stiffness)
+void Box2DWheelJoint::setMaxMotorTorque(float value)
 {
-    if (m_stiffness == stiffness)
+    if (!qIsFinite(value) || value < 0 || mMaxMotorTorque == value)
         return;
-
-    m_stiffness = stiffness;
-    if (wheelJoint())
-        wheelJoint()->SetStiffness(stiffness);
-    emit stiffnessChanged();
-}
-
-void Box2DWheelJoint::setDamping(float damping)
-{
-    if (m_damping == damping)
-        return;
-
-    m_damping = damping;
-    if (wheelJoint())
-        wheelJoint()->SetDamping(damping);
-    emit dampingChanged();
-}
-
-void Box2DWheelJoint::setLinearStiffness(float frequencyHz, float dampingRatio)
-{
-    applyStiffness(this, b2LinearStiffness, frequencyHz, dampingRatio);
-}
-
-b2Joint *Box2DWheelJoint::createJoint()
-{
-    b2WheelJointDef jointDef;
-    initializeJointDef(jointDef);
-
-    // Default localAnchorA to bodyA center
-    if (m_defaultLocalAnchorA)
-        jointDef.localAnchorA = jointDef.bodyA->GetLocalCenter();
-    else
-        jointDef.localAnchorA = world()->toMeters(m_localAnchorA);
-
-    // Default localAnchorB to the same world position as localAnchorA
-    if (m_defaultLocalAnchorB) {
-        b2Vec2 anchorA = jointDef.bodyA->GetWorldPoint(jointDef.localAnchorA);
-        jointDef.localAnchorB = jointDef.bodyB->GetLocalPoint(anchorA);
-    } else {
-        jointDef.localAnchorB = world()->toMeters(m_localAnchorB);
+    mMaxMotorTorque = value;
+    if (hasJoint()) {
+        b2WheelJoint_SetMaxMotorTorque(joint(), value);
+        wakeBodies();
     }
-
-    if (!m_defaultLocalAxisA) {
-        jointDef.localAxisA = invertY(m_localAxisA);
-        jointDef.localAxisA.Normalize();
-    }
-
-    jointDef.enableMotor = m_enableMotor;
-    jointDef.maxMotorTorque = m_maxMotorTorque;
-    jointDef.motorSpeed = toRadians(m_motorSpeed);
-    jointDef.stiffness = m_stiffness;
-    jointDef.damping = m_damping;
-
-    return world()->world().CreateJoint(&jointDef);
+    emit maxMotorTorqueChanged();
 }
 
 float Box2DWheelJoint::getJointTranslation() const
 {
-    if (wheelJoint())
-        return world()->toPixels(wheelJoint()->GetJointTranslation());
-    return 0;
+    if (!hasJoint())
+        return 0;
+    const auto a = b2Joint_GetLocalFrameA(joint());
+    const auto b = b2Joint_GetLocalFrameB(joint());
+    const auto axis = b2Body_GetWorldVector(bodyA()->body(), b2Rot_GetXAxis(a.q));
+    const auto separation = b2SubPos(b2Body_GetWorldPoint(bodyB()->body(), b.p),
+                                  b2Body_GetWorldPoint(bodyA()->body(), a.p));
+    return world()->toPixels(b2Dot(axis, separation));
 }
 
 float Box2DWheelJoint::getJointSpeed() const
 {
-    if (wheelJoint())
-        return wheelJoint()->GetJointAngularSpeed();
-    return 0;
+    if (!hasJoint())
+        return 0;
+    return b2Body_GetAngularVelocity(bodyB()->body()) - b2Body_GetAngularVelocity(bodyA()->body());
 }
 
-QPointF Box2DWheelJoint::getReactionForce(float inv_dt) const
+void Box2DWheelJoint::setEnableLimit(bool value)
 {
-    if (wheelJoint())
-        return invertY(wheelJoint()->GetReactionForce(inv_dt));
-    return QPointF();
+    if (mEnableLimit == value)
+        return;
+    mEnableLimit = value;
+    if (hasJoint()) {
+        b2WheelJoint_EnableLimit(joint(), value);
+        wakeBodies();
+    }
+    emit enableLimitChanged();
 }
 
-float Box2DWheelJoint::getReactionTorque(float inv_dt) const
+void Box2DWheelJoint::setLowerTranslation(float value)
 {
-    if (wheelJoint())
-        return wheelJoint()->GetReactionTorque(inv_dt);
-    return 0.0f;
+    if (!qIsFinite(value) || mLowerTranslation == value)
+        return;
+    mLowerTranslation = value;
+    if (hasJoint()) {
+        b2WheelJoint_SetLimits(joint(), world()->toMeters(qMin(mLowerTranslation, mUpperTranslation)),
+                               world()->toMeters(qMax(mLowerTranslation, mUpperTranslation)));
+        wakeBodies();
+    }
+    emit lowerTranslationChanged();
+}
+
+void Box2DWheelJoint::setUpperTranslation(float value)
+{
+    if (!qIsFinite(value) || mUpperTranslation == value)
+        return;
+    mUpperTranslation = value;
+    if (hasJoint()) {
+        b2WheelJoint_SetLimits(joint(), world()->toMeters(qMin(mLowerTranslation, mUpperTranslation)),
+                               world()->toMeters(qMax(mLowerTranslation, mUpperTranslation)));
+        wakeBodies();
+    }
+    emit upperTranslationChanged();
+}
+
+float Box2DWheelJoint::getMotorTorque() const
+{
+    return hasJoint() ? b2WheelJoint_GetCurrentMotorTorque(joint()) : 0;
+}
+
+b2JointId Box2DWheelJoint::createJoint()
+{
+    auto def = b2DefaultWheelJointDef();
+    initializeFrames(def.base);
+    def.base.localFrameA.q = b2MakeRotFromUnitVector(b2Normalize(invertY(mLocalAxisA)));
+    def.enableSpring = mEnableSpring;
+    def.hertz = mHertz;
+    def.dampingRatio = mDampingRatio;
+    def.enableLimit = mEnableLimit;
+    def.lowerTranslation = world()->toMeters(qMin(mLowerTranslation, mUpperTranslation));
+    def.upperTranslation = world()->toMeters(qMax(mLowerTranslation, mUpperTranslation));
+    def.enableMotor = mEnableMotor;
+    def.motorSpeed = toRadians(mMotorSpeed);
+    def.maxMotorTorque = mMaxMotorTorque;
+    return b2CreateWheelJoint(world()->world(), &def);
 }

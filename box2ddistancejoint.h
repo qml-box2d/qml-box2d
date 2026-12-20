@@ -27,117 +27,103 @@
 #define BOX2DDISTANCEJOINT_H
 
 #include "box2djoint.h"
-#include <box2d/box2d.h>
 
-class Box2DDistanceJoint : public Box2DJoint
+class Box2DDistanceJoint : public Box2DAnchoredJoint
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(DistanceJoint)
 
-    Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
-    Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
     Q_PROPERTY(float length READ length WRITE setLength NOTIFY lengthChanged)
     Q_PROPERTY(float minLength READ minLength WRITE setMinLength NOTIFY minLengthChanged)
     Q_PROPERTY(float maxLength READ maxLength WRITE setMaxLength NOTIFY maxLengthChanged)
-    Q_PROPERTY(float stiffness READ stiffness WRITE setStiffness NOTIFY stiffnessChanged)
-    Q_PROPERTY(float damping READ damping WRITE setDamping NOTIFY dampingChanged)
+    Q_PROPERTY(bool enableSpring READ enableSpring WRITE setEnableSpring NOTIFY enableSpringChanged)
+    Q_PROPERTY(bool enableLimit READ enableLimit WRITE setEnableLimit NOTIFY enableLimitChanged)
+    Q_PROPERTY(float hertz READ hertz WRITE setHertz NOTIFY hertzChanged)
+    Q_PROPERTY(float dampingRatio READ dampingRatio WRITE setDampingRatio NOTIFY dampingRatioChanged)
+
+    Q_PROPERTY(float lowerSpringForce READ lowerSpringForce WRITE setLowerSpringForce NOTIFY lowerSpringForceChanged)
+    Q_PROPERTY(float upperSpringForce READ upperSpringForce WRITE setUpperSpringForce NOTIFY upperSpringForceChanged)
+    Q_PROPERTY(bool enableMotor READ enableMotor WRITE setEnableMotor NOTIFY enableMotorChanged)
+    Q_PROPERTY(float maxMotorForce READ maxMotorForce WRITE setMaxMotorForce NOTIFY maxMotorForceChanged)
+    Q_PROPERTY(float motorSpeed READ motorSpeed WRITE setMotorSpeed NOTIFY motorSpeedChanged)
 
 public:
     explicit Box2DDistanceJoint(QObject *parent = nullptr);
 
-    QPointF localAnchorA() const;
-    void setLocalAnchorA(const QPointF &localAnchorA);
+    float length() const { return mLength; }
+    void setLength(float value);
 
-    QPointF localAnchorB() const;
-    void setLocalAnchorB(const QPointF &localAnchorB);
+    float minLength() const { return mMinLength; }
+    void setMinLength(float value);
 
-    float length() const;
-    void setLength(float length);
+    float maxLength() const { return mMaxLength; }
+    void setMaxLength(float value);
 
-    float minLength() const;
-    void setMinLength(float minLength);
+    bool enableSpring() const { return mEnableSpring; }
+    void setEnableSpring(bool value);
 
-    float maxLength() const;
-    void setMaxLength(float maxLength);
+    bool enableLimit() const { return mEnableLimit; }
+    void setEnableLimit(bool value);
 
-    float stiffness() const;
-    void setStiffness(float stiffness);
+    float hertz() const { return mHertz; }
+    void setHertz(float value);
 
-    float damping() const;
-    void setDamping(float damping);
+    float dampingRatio() const { return mDampingRatio; }
+    void setDampingRatio(float value);
 
-    b2DistanceJoint *distanceJoint() const;
+    float lowerSpringForce() const { return mLowerSpringForce; }
+    void setLowerSpringForce(float value);
 
-    Q_INVOKABLE void setLinearStiffness(float frequencyHz, float dampingRatio);
-    Q_INVOKABLE QPointF getReactionForce(float inv_dt) const;
-    Q_INVOKABLE float getReactionTorque(float inv_dt) const;
+    float upperSpringForce() const { return mUpperSpringForce; }
+    void setUpperSpringForce(float value);
+
+    bool enableMotor() const { return mEnableMotor; }
+    void setEnableMotor(bool value);
+
+    float maxMotorForce() const { return mMaxMotorForce; }
+    void setMaxMotorForce(float value);
+
+    float motorSpeed() const { return mMotorSpeed; }
+    void setMotorSpeed(float value);
+
+    Q_INVOKABLE float getCurrentLength() const;
+    Q_INVOKABLE float getMotorForce() const;
+    Q_INVOKABLE float getSpringForce() const;
 
 signals:
-    void localAnchorAChanged();
-    void localAnchorBChanged();
+    void lowerSpringForceChanged();
+    void upperSpringForceChanged();
+    void enableMotorChanged();
+    void maxMotorForceChanged();
+    void motorSpeedChanged();
     void lengthChanged();
     void minLengthChanged();
     void maxLengthChanged();
-    void stiffnessChanged();
-    void dampingChanged();
+    void enableSpringChanged();
+    void enableLimitChanged();
+    void hertzChanged();
+    void dampingRatioChanged();
 
 protected:
-    b2Joint *createJoint() override;
+    b2JointId createJoint() override;
 
 private:
-    float maxLengthMeters() const;
-    void updateLimits();
+    float mLowerSpringForce = -FLT_MAX;
+    float mUpperSpringForce = FLT_MAX;
+    bool mEnableMotor = false;
+    float mMaxMotorForce = 0;
+    float mMotorSpeed = 0;
+    void configureLength(b2DistanceJointDef &def) const;
+    void updateLength();
 
-    QPointF m_localAnchorA;
-    QPointF m_localAnchorB;
-    float m_length;
-    float m_minLength;
-    float m_maxLength;
-    float m_stiffness;
-    float m_damping;
-    bool m_defaultLocalAnchorA;
-    bool m_defaultLocalAnchorB;
-    bool m_defaultLength;
+    float mLength = 0;
+    bool mDefaultLength = true;
+    float mMinLength = 0;
+    float mMaxLength = B2_HUGE;
+    bool mEnableSpring = false;
+    bool mEnableLimit = false;
+    float mHertz = 0;
+    float mDampingRatio = 0;
 };
-
-inline QPointF Box2DDistanceJoint::localAnchorA() const
-{
-    return m_localAnchorA;
-}
-
-inline QPointF Box2DDistanceJoint::localAnchorB() const
-{
-    return m_localAnchorB;
-}
-
-inline float Box2DDistanceJoint::length() const
-{
-    return m_length;
-}
-
-inline float Box2DDistanceJoint::minLength() const
-{
-    return m_minLength;
-}
-
-inline float Box2DDistanceJoint::maxLength() const
-{
-    return m_maxLength;
-}
-
-inline float Box2DDistanceJoint::stiffness() const
-{
-    return m_stiffness;
-}
-
-inline float Box2DDistanceJoint::damping() const
-{
-    return m_damping;
-}
-
-inline b2DistanceJoint *Box2DDistanceJoint::distanceJoint() const
-{
-    return static_cast<b2DistanceJoint*>(joint());
-}
 
 #endif // BOX2DDISTANCEJOINT_H

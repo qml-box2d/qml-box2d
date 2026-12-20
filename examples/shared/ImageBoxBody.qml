@@ -1,5 +1,5 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 
 Image {
     id: image
@@ -31,8 +31,8 @@ Image {
     property alias collidesWith: box.collidesWith
     property alias groupIndex: box.groupIndex
 
-    signal beginContact(Fixture other)
-    signal endContact(Fixture other)
+    signal beginContact(Fixture other, contact contact)
+    signal endContact(Fixture other, contact contact)
 
     Body {
         id: boxBody
@@ -45,8 +45,8 @@ Image {
             width: image.width
             height: image.height
 
-            onBeginContact: other => image.beginContact(other)
-            onEndContact: other => image.endContact(other)
+            onBeginContact: (other, contact) => image.beginContact(other, contact)
+            onEndContact: (other, contact) => image.endContact(other, contact)
         }
     }
 }

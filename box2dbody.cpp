@@ -32,47 +32,39 @@
 #include "box2dbody.h"
 
 #include "box2dfixture.h"
+#include "box2djoint.h"
 #include "box2dworld.h"
-#include <qmath.h>
+#include <QQmlInfo>
+#include <QScopedValueRollback>
 
 #include <utility>
-
-static bool sync(float &value, float newValue)
-{
-    if (qFuzzyCompare(value, newValue))
-        return false;
-
-    value = newValue;
-    return true;
-}
-
-static bool sync(b2Vec2 &value, const b2Vec2 &newValue)
-{
-    if (qFuzzyCompare(value.x, newValue.x) && qFuzzyCompare(value.y, newValue.y))
-        return false;
-
-    value = newValue;
-    return true;
-}
-
 
 Box2DBody::Box2DBody(QObject *parent) :
     QObject(parent),
     mWorld(nullptr),
     mTarget(nullptr),
-    mBody(nullptr),
     mComponentComplete(false),
     mTransformDirty(false),
     mCreatePending(false)
 {
-    mBodyDef.userData.pointer = reinterpret_cast<uintptr_t>(this);
+    mBodyDef.userData = this;
     setWorld(Box2DWorld::defaultWorld());
 }
 
 Box2DBody::~Box2DBody()
 {
-    if (mBody)
-        mWorld->world().DestroyBody(mBody);
+    destroyBody();
+}
+
+void Box2DBody::destroyBody()
+{
+    if (B2_IS_NULL(mBody))
+        return;
+
+    mWorld->mBodies.removeOne(this);
+    const auto id = mBody;
+    nullifyBody();
+    b2DestroyBody(id);
 }
 
 Box2DWorld *Box2DBody::world() const
@@ -82,144 +74,254 @@ Box2DWorld *Box2DBody::world() const
 
 void Box2DBody::setLinearDamping(float linearDamping)
 {
-    if (mBodyDef.linearDamping == linearDamping)
+    if (!qIsFinite(linearDamping) || linearDamping < 0 || mBodyDef.linearDamping == linearDamping)
         return;
 
     mBodyDef.linearDamping = linearDamping;
-    if (mBody)
-        mBody->SetLinearDamping(linearDamping);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetLinearDamping(mBody, linearDamping);
 
     emit linearDampingChanged();
 }
 
 void Box2DBody::setAngularDamping(float angularDamping)
 {
-    if (mBodyDef.angularDamping == angularDamping)
+    if (!qIsFinite(angularDamping) || angularDamping < 0 || mBodyDef.angularDamping == angularDamping)
         return;
 
     mBodyDef.angularDamping = angularDamping;
-    if (mBody)
-        mBody->SetAngularDamping(angularDamping);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetAngularDamping(mBody, angularDamping);
 
     emit angularDampingChanged();
 }
 
 void Box2DBody::setBodyType(BodyType bodyType)
 {
-    if (mBodyDef.type == static_cast<b2BodyType>(bodyType))
+    if (bodyType < Static || bodyType > Dynamic || this->bodyType() == bodyType)
         return;
 
     mBodyDef.type = static_cast<b2BodyType>(bodyType);
-    if (mBody)
-        mBody->SetType(mBodyDef.type);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetType(mBody, mBodyDef.type);
 
     emit bodyTypeChanged();
 }
 
 void Box2DBody::setBullet(bool bullet)
 {
-    if (mBodyDef.bullet == bullet)
+    if (mBodyDef.isBullet == bullet)
         return;
 
-    mBodyDef.bullet = bullet;
-    if (mBody)
-        mBody->SetBullet(bullet);
+    mBodyDef.isBullet = bullet;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetBullet(mBody, bullet);
 
     emit bulletChanged();
 }
 
 void Box2DBody::setSleepingAllowed(bool sleepingAllowed)
 {
-    if (mBodyDef.allowSleep == sleepingAllowed)
+    if (mBodyDef.enableSleep == sleepingAllowed)
         return;
 
-    mBodyDef.allowSleep = sleepingAllowed;
-    if (mBody)
-        mBody->SetSleepingAllowed(sleepingAllowed);
+    mBodyDef.enableSleep = sleepingAllowed;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_EnableSleeping(mBody, sleepingAllowed);
 
     emit sleepingAllowedChanged();
 }
 
+void Box2DBody::setFixedX(bool value)
+{
+    if (fixedX() == value)
+        return;
+    mBodyDef.motionLocks.linearX = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetMotionLocks(mBody, mBodyDef.motionLocks);
+    emit fixedXChanged();
+}
+
+void Box2DBody::setFixedY(bool value)
+{
+    if (fixedY() == value)
+        return;
+    mBodyDef.motionLocks.linearY = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetMotionLocks(mBody, mBodyDef.motionLocks);
+    emit fixedYChanged();
+}
+
+void Box2DBody::setSleepThreshold(float value)
+{
+    if (!qIsFinite(value) || value < 0 || sleepThreshold() == value)
+        return;
+    mBodyDef.sleepThreshold = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetSleepThreshold(mBody, value);
+    emit sleepThresholdChanged();
+}
+
+void Box2DBody::setSafetyFactor(float value)
+{
+    if (!qIsFinite(value) || value < 0 || safetyFactor() == value)
+        return;
+    mBodyDef.safetyFactor = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetSafetyFactor(mBody, value);
+    emit safetyFactorChanged();
+}
+
+void Box2DBody::setEnableContactRecycling(bool value)
+{
+    if (enableContactRecycling() == value)
+        return;
+    mBodyDef.enableContactRecycling = value;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_EnableContactRecycling(mBody, value);
+    emit enableContactRecyclingChanged();
+}
+
+void Box2DBody::setAllowFastRotation(bool value)
+{
+    if (allowFastRotation() == value)
+        return;
+    if (B2_IS_NON_NULL(mBody)) {
+        qmlWarning(this) << "Set allowFastRotation before creating the body";
+        return;
+    }
+    mBodyDef.allowFastRotation = value;
+    emit allowFastRotationChanged();
+}
+
+void Box2DBody::applyLinearImpulseToCenter(QPointF impulse, bool wake)
+{
+    if (B2_IS_NON_NULL(mBody) && b2IsValidVec2(invertY(impulse)))
+        b2Body_ApplyLinearImpulseToCenter(mBody, invertY(impulse), wake);
+}
+
+void Box2DBody::clearForces()
+{
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_ClearForces(mBody);
+}
+
+void Box2DBody::wakeTouching()
+{
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_WakeTouching(mBody);
+}
+
+void Box2DBody::setTargetTransform(QPointF position, float angle, float timeStep, bool wake)
+{
+    if (B2_IS_NULL(mBody) || !qIsFinite(angle) || !qIsFinite(timeStep) || timeStep <= 0)
+        return;
+    const b2WorldTransform target = {mWorld->toPosition(position), b2MakeRot(toRadians(angle))};
+    if (b2IsValidWorldTransform(target))
+        b2Body_SetTargetTransform(mBody, target, timeStep, wake);
+}
+
+QRectF Box2DBody::getBounds() const
+{
+    if (B2_IS_NULL(mBody))
+        return {};
+    const auto bounds = b2Body_ComputeBounds(mBody);
+    return QRectF(mWorld->toPixels(bounds.lowerBound), mWorld->toPixels(bounds.upperBound)).normalized();
+}
+
+void Box2DBody::setMassData(float mass, QPointF center, float inertia)
+{
+    if (B2_IS_NULL(mBody) || !qIsFinite(mass) || mass < 0 || !qIsFinite(inertia) || inertia < 0)
+        return;
+    const auto localCenter = mWorld->toMeters(center);
+    if (b2IsValidVec2(localCenter))
+        b2Body_SetMassData(mBody, {mass, localCenter, inertia});
+}
+
 void Box2DBody::setFixedRotation(bool fixedRotation)
 {
-    if (mBodyDef.fixedRotation == fixedRotation)
+    if (mBodyDef.motionLocks.angularZ == fixedRotation)
         return;
 
-    mBodyDef.fixedRotation = fixedRotation;
-    if (mBody)
-        mBody->SetFixedRotation(fixedRotation);
+    mBodyDef.motionLocks.angularZ = fixedRotation;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetMotionLocks(mBody, mBodyDef.motionLocks);
 
     emit fixedRotationChanged();
 }
 
 void Box2DBody::setEnabled(bool enabled)
 {
-    if (mBodyDef.enabled == enabled)
+    if (mBodyDef.isEnabled == enabled)
         return;
 
-    mBodyDef.enabled = enabled;
-    if (mBody)
-        mBody->SetEnabled(enabled);
+    mBodyDef.isEnabled = enabled;
+    if (B2_IS_NON_NULL(mBody)) {
+        if (enabled)
+            b2Body_Enable(mBody);
+        else
+            b2Body_Disable(mBody);
+    }
 }
 
 bool Box2DBody::isAwake() const
 {
-    return mBody ? mBody->IsAwake() : mBodyDef.awake;
+    return B2_IS_NON_NULL(mBody) ? b2Body_IsAwake(mBody) : mBodyDef.isAwake;
 }
 
 void Box2DBody::setAwake(bool awake)
 {
-    mBodyDef.awake = awake;
-    if (mBody)
-        mBody->SetAwake(awake);
+    mBodyDef.isAwake = awake;
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetAwake(mBody, awake);
 }
 
 QPointF Box2DBody::linearVelocity() const
 {
-    if (mBody)
-        return invertY(mBody->GetLinearVelocity());
+    if (B2_IS_NON_NULL(mBody))
+        return invertY(b2Body_GetLinearVelocity(mBody));
     return invertY(mBodyDef.linearVelocity);
 }
 
 void Box2DBody::setLinearVelocity(const QPointF &velocity)
 {
-    if (linearVelocity() == velocity)
+    if (!b2IsValidVec2(invertY(velocity)) || linearVelocity() == velocity)
         return;
 
     mBodyDef.linearVelocity = invertY(velocity);
-    if (mBody)
-        mBody->SetLinearVelocity(mBodyDef.linearVelocity);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetLinearVelocity(mBody, mBodyDef.linearVelocity);
 
     emit linearVelocityChanged();
 }
 
 float Box2DBody::angularVelocity() const
 {
-    if (mBody)
-        return toDegrees(mBody->GetAngularVelocity());
+    if (B2_IS_NON_NULL(mBody))
+        return toDegrees(b2Body_GetAngularVelocity(mBody));
     return toDegrees(mBodyDef.angularVelocity);
 }
 
 void Box2DBody::setAngularVelocity(float velocity)
 {
-    if (angularVelocity() == velocity)
+    if (!qIsFinite(velocity) || angularVelocity() == velocity)
         return;
 
     mBodyDef.angularVelocity = toRadians(velocity);
-    if (mBody)
-        mBody->SetAngularVelocity(mBodyDef.angularVelocity);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetAngularVelocity(mBody, mBodyDef.angularVelocity);
 
     emit angularVelocityChanged();
 }
 
 void Box2DBody::setGravityScale(float gravityScale)
 {
-    if (mBodyDef.gravityScale == gravityScale)
+    if (!qIsFinite(gravityScale) || mBodyDef.gravityScale == gravityScale)
         return;
 
     mBodyDef.gravityScale = gravityScale;
-    if (mBody)
-        mBody->SetGravityScale(gravityScale);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_SetGravityScale(mBody, gravityScale);
 
     emit gravityScaleChanged();
 }
@@ -257,8 +359,8 @@ QPointF Box2DBody::originOffset() const
     Q_ASSERT(mTarget);
 
     QPointF origin = -mTarget->transformOriginPoint();
-    qreal c = qCos(-mBodyDef.angle);
-    qreal s = qSin(-mBodyDef.angle);
+    qreal c = mBodyDef.rotation.c;
+    qreal s = -mBodyDef.rotation.s;
 
     return QPointF(origin.x() * c - origin.y() * s - origin.x(),
                    origin.x() * s + origin.y() * c - origin.y());
@@ -268,25 +370,34 @@ void Box2DBody::addFixture(Box2DFixture *fixture)
 {
     if (!fixture || mFixtures.contains(fixture))
         return;
+    if (fixture->getBody() && fixture->getBody() != this) {
+        qWarning() << "A fixture can only belong to one body";
+        return;
+    }
 
     mFixtures.append(fixture);
     connect(fixture, &QObject::destroyed, this, [this] {
         mFixtures.removeAll(nullptr);
     });
-    if (mBody)
-        fixture->initialize(this);
+    fixture->initialize(this);
 }
 
 void Box2DBody::nullifyBody()
 {
-    mBody = nullptr;
+    // Box2D destroys all attached joints and shapes with the body.
+    QList<b2JointId> joints(b2Body_GetJointCount(mBody));
+    const int count = b2Body_GetJoints(mBody, joints.data(), joints.size());
+    for (int i = 0; i < count; ++i)
+        static_cast<Box2DJoint *>(b2Joint_GetUserData(joints[i]))->nullifyJoint();
+
+    mBody = {};
     for (Box2DFixture *fixture : std::as_const(mFixtures))
         fixture->nullifyFixture();
 }
 
 void Box2DBody::createBody()
 {
-    if (!mWorld)
+    if (!mWorld || B2_IS_NULL(mWorld->world()))
         return;
 
     if (!mComponentComplete) {
@@ -298,43 +409,59 @@ void Box2DBody::createBody()
     }
 
     if (!mTarget)
-        mTarget = qobject_cast<QQuickItem *>(parent());
+        setTarget(qobject_cast<QQuickItem *>(parent()));
+    if (!mWorld || B2_IS_NON_NULL(mBody))
+        return;
 
     if (mTarget) {
-        mBodyDef.angle = toRadians(mTarget->rotation());
-        mBodyDef.position = mWorld->toMeters(
+        mBodyDef.rotation = b2MakeRot(toRadians(mTarget->rotation()));
+        mBodyDef.position = mWorld->toPosition(
                     mTarget->transformOrigin() == QQuickItem::TopLeft ?
                         mTarget->position() :
                         mTarget->position() + originOffset());
     }
 
-    mBody = mWorld->world().CreateBody(&mBodyDef);
+    mBody = b2CreateBody(mWorld->world(), &mBodyDef);
+    if (B2_IS_NULL(mBody))
+        return;
+
+    mWorld->mBodies.append(this);
     mCreatePending = false;
     mTransformDirty = false;
     for (Box2DFixture *fixture : std::as_const(mFixtures))
-        fixture->initialize(this);
+        fixture->recreateFixture();
     emit bodyCreated();
 }
 
 /**
  * Synchronizes the state of this body with the internal Box2D state.
  */
-void Box2DBody::synchronize()
+void Box2DBody::synchronize(b2WorldTransform transform)
 {
-    Q_ASSERT(mBody);
+    // A previous move handler may already have teleported this item.
+    if (transformDirty())
+        return;
 
-    if (sync(mBodyDef.angle, mBody->GetAngle()))
-        if (mTarget)
-            mTarget->setRotation(toDegrees(mBodyDef.angle));
+    const auto previous = mBodyDef.rotation;
+    mBodyDef.rotation = transform.q;
+    mBodyDef.position = transform.p;
+    if (!mTarget)
+        return;
 
-    if (sync(mBodyDef.position, mBody->GetPosition())) {
-        if (mTarget) {
-            mTarget->setPosition(
-                        mTarget->transformOrigin() == QQuickItem::TopLeft ?
-                            mWorld->toPixels(mBodyDef.position) :
-                            mWorld->toPixels(mBodyDef.position) - originOffset());
+    // Keep continuous QML rotations when Box2D crosses the angle wrap.
+    QScopedValueRollback synchronizing(mSynchronizing, true);
+    const auto id = mBody;
+    const float delta = b2RelativeAngle(previous, transform.q);
+    if (delta != 0)
+        mTarget->setRotation(mTarget->rotation() + toDegrees(delta));
 
-        }
+    if (!mTarget || !B2_ID_EQUALS(id, mBody))
+        return;
+
+    const QPointF position = mWorld->toPixels(transform.p) - originOffset();
+    if (position != mTarget->position()) {
+        mTarget->setPosition(position);
+        mSynchronizing = false;
         emit positionChanged();
     }
 }
@@ -361,12 +488,7 @@ void Box2DBody::setWorld(Box2DWorld *world)
     if (world)
         connect(world, &Box2DWorld::pixelsPerMeterChanged, this, &Box2DBody::onWorldPixelsPerMeterChanged);
 
-    // Destroy body when leaving our previous world
-    if (mWorld && mBody) {
-        mWorld->world().DestroyBody(mBody);
-        mBody = nullptr;
-    }
-
+    destroyBody();
     mWorld = world;
     createBody();
     emit worldChanged();
@@ -398,134 +520,135 @@ void Box2DBody::setTarget(QQuickItem *target)
 void Box2DBody::updateTransform()
 {
     Q_ASSERT(mTarget);
-    Q_ASSERT(mBody);
+    Q_ASSERT(B2_IS_NON_NULL(mBody));
     Q_ASSERT(mTransformDirty);
 
-    mBodyDef.angle = toRadians(mTarget->rotation());
-    mBodyDef.position = mWorld->toMeters(
+    mBodyDef.rotation = b2MakeRot(toRadians(mTarget->rotation()));
+    mBodyDef.position = mWorld->toPosition(
                 mTarget->transformOrigin() == QQuickItem::TopLeft ?
                     mTarget->position() :
                     mTarget->position() + originOffset());
 
-    mBody->SetTransform(mBodyDef.position, mBodyDef.angle);
+    b2Body_SetTransform(mBody, mBodyDef.position, mBodyDef.rotation);
     mTransformDirty = false;
 }
 
 void Box2DBody::applyLinearImpulse(const QPointF &impulse,
                                    const QPointF &point)
 {
-    if (mBody)
-        mBody->ApplyLinearImpulse(invertY(impulse), mWorld->toMeters(point), true);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_ApplyLinearImpulse(mBody, invertY(impulse), mWorld->toPosition(point), true);
 }
 
 void Box2DBody::applyAngularImpulse(qreal impulse)
 {
-    if (mBody)
-        mBody->ApplyAngularImpulse(impulse, true);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_ApplyAngularImpulse(mBody, impulse, true);
 }
 
 void Box2DBody::applyTorque(qreal torque)
 {
-    if (mBody)
-        mBody->ApplyTorque(torque, true);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_ApplyTorque(mBody, torque, true);
 }
 
 QPointF Box2DBody::getWorldCenter() const
 {
-    if (mBody)
-        return mWorld->toPixels(mBody->GetWorldCenter());
+    if (B2_IS_NON_NULL(mBody))
+        return mWorld->toPixels(b2Body_GetWorldCenter(mBody));
     return QPointF();
 }
 
 QPointF Box2DBody::getLocalCenter() const
 {
-    if (mBody)
-        return mWorld->toPixels(mBody->GetLocalCenter());
+    if (B2_IS_NON_NULL(mBody))
+        return mWorld->toPixels(b2Body_GetLocalCenter(mBody));
     return QPointF();
 }
 
 void Box2DBody::applyForce(const QPointF &force, const QPointF &point)
 {
-    if (mBody)
-        mBody->ApplyForce(invertY(force), mWorld->toMeters(point), true);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_ApplyForce(mBody, invertY(force), mWorld->toPosition(point), true);
 }
 
 void Box2DBody::applyForceToCenter(const QPointF &force)
 {
-    if (mBody)
-        mBody->ApplyForceToCenter(invertY(force), true);
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_ApplyForceToCenter(mBody, invertY(force), true);
 }
 
 float Box2DBody::getMass() const
 {
-    return mBody ? mBody->GetMass() : 0.0;
+    return B2_IS_NON_NULL(mBody) ? b2Body_GetMass(mBody) : 0.0;
 }
 
 void Box2DBody::resetMassData()
 {
-    if (mBody)
-        mBody->ResetMassData();
+    if (B2_IS_NON_NULL(mBody))
+        b2Body_UpdateMassFromShapes(mBody);
 }
 
 float Box2DBody::getInertia() const
 {
-    return mBody ? mBody->GetInertia() : 0.0;
+    return B2_IS_NON_NULL(mBody) ? b2Body_GetRotationalInertia(mBody) : 0.0;
 }
 
 QPointF Box2DBody::toWorldPoint(const QPointF &localPoint) const
 {
-    if (mBody)
-        return mWorld->toPixels(mBody->GetWorldPoint(mWorld->toMeters(localPoint)));
+    if (B2_IS_NON_NULL(mBody))
+        return mWorld->toPixels(b2Body_GetWorldPoint(mBody, mWorld->toMeters(localPoint)));
     return QPointF();
 }
 
 QPointF Box2DBody::toWorldVector(const QPointF &localVector) const
 {
-    if (mBody)
-        return mWorld->toPixels(mBody->GetWorldVector(mWorld->toMeters(localVector)));
+    if (B2_IS_NON_NULL(mBody))
+        return mWorld->toPixels(b2Body_GetWorldVector(mBody, mWorld->toMeters(localVector)));
     return QPointF();
 }
 
 QPointF Box2DBody::toLocalPoint(const QPointF &worldPoint) const
 {
-    if (mBody)
-        return mWorld->toPixels(mBody->GetLocalPoint(mWorld->toMeters(worldPoint)));
+    if (B2_IS_NON_NULL(mBody))
+        return mWorld->toPixels(b2Body_GetLocalPoint(mBody, mWorld->toPosition(worldPoint)));
     return QPointF();
 }
 
 QPointF Box2DBody::toLocalVector(const QPointF &worldVector) const
 {
-    if (mBody)
-        return mWorld->toPixels(mBody->GetLocalVector(mWorld->toMeters(worldVector)));
+    if (B2_IS_NON_NULL(mBody))
+        return mWorld->toPixels(b2Body_GetLocalVector(mBody, mWorld->toMeters(worldVector)));
     return QPointF();
 }
 
 QPointF Box2DBody::getLinearVelocityFromWorldPoint(const QPointF &point) const
 {
-    if (mBody)
-        return invertY(mBody->GetLinearVelocityFromWorldPoint(mWorld->toMeters(point)));
+    if (B2_IS_NON_NULL(mBody))
+        return invertY(b2Body_GetWorldPointVelocity(mBody, mWorld->toPosition(point)));
     return QPointF();
 }
 
 QPointF Box2DBody::getLinearVelocityFromLocalPoint(const QPointF &point) const
 {
-    if (mBody)
-        return invertY(mBody->GetLinearVelocityFromLocalPoint(mWorld->toMeters(point)));
+    if (B2_IS_NON_NULL(mBody))
+        return invertY(b2Body_GetLocalPointVelocity(mBody, mWorld->toMeters(point)));
     return QPointF();
 }
 
 void Box2DBody::markTransformDirty()
 {
-    mTransformDirty = mTransformDirty || (mWorld && !mWorld->isSynchronizing());
+    if (!mSynchronizing)
+        mTransformDirty = true;
 }
 
 void Box2DBody::onWorldPixelsPerMeterChanged()
 {
-    if (mBody) {
+    if (B2_IS_NON_NULL(mBody)) {
         for (Box2DFixture *fixture : std::as_const(mFixtures))
             fixture->recreateFixture();
         if (mTarget) {
-            markTransformDirty();
+            mTransformDirty = true;
             updateTransform();
         }
     }

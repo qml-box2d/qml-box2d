@@ -29,31 +29,34 @@
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
 #include <QPointF>
+#include <QVariantMap>
 
 #include <box2d/box2d.h>
 
 class Box2DFixture;
+class Box2DWorld;
 Q_MOC_INCLUDE("box2dfixture.h")
 
-class Box2DRayCast : public QObject, public b2RayCastCallback
+class Box2DRayCast : public QObject
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(RayCast)
 
+    Q_PROPERTY(QVariantMap filter MEMBER filter NOTIFY filterChanged)
     Q_PROPERTY(float maxFraction READ maxFraction WRITE setMaxFraction)
 
 public:
     Box2DRayCast(QObject *parent = nullptr);
 
-    float ReportFixture(b2Fixture *fixture,
-                          const b2Vec2 &point,
-                          const b2Vec2 &normal,
-                          float fraction) override;
+    QVariantMap filter;
+    void cast(Box2DWorld &world, b2Pos origin, b2Vec2 translation,
+              b2QueryFilter query, const b2ShapeProxy *proxy = nullptr);
 
     float maxFraction() const;
     void setMaxFraction(float maxFraction);
 
 signals:
+    void filterChanged();
     void fixtureReported(Box2DFixture *fixture,
                          const QPointF &point,
                          const QPointF &normal,

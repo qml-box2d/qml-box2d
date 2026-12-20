@@ -12,8 +12,9 @@ directory to your application's import paths.
 
 ### Installing
 
-The CMake build requires Qt 6.5 or later, CMake 3.16 or later and a C++17 compiler.
-CI tests the plugin on Qt 6.5 and 6.12. The QML import remains `Box2D 2.0`.
+The plugin requires Qt 6.5 or later, CMake 3.22 or later and a C++17
+compiler. Building the bundled Box2D 3.2.0 also requires a C17 compiler.
+CI tests Qt 6.5 and 6.12. Use `import Box2D 3.0` in QML.
 
     git submodule update --init external/box2d
     qt-cmake -B build
@@ -24,25 +25,16 @@ If you distribute the plugin with bundled Box2D, include
 `external/box2d/LICENSE` with it.
 
 Multiple CMake options exist:
-* USE_SYSTEM_BOX2D (OFF by default) to use an installed Box2D 2.x library (2.4.1 or later). You can skip the submodule step in this case.
+* USE_SYSTEM_BOX2D (OFF by default) to use an installed Box2D 3.x library (3.2.0 or later). You can skip the submodule step in this case.
+* BOX2D_DOUBLE_PRECISION (OFF by default) to keep world positions in double precision with bundled Box2D. System builds use the precision of the installed library.
 * BUILD_EXAMPLES (ON by default) to build the examples along with the plugin. It will generate a binary `box2qml-examples` in the `bin` folder that you can run.
 * BUILD_SHARED_LIBS (ON by default) to build either a STATIC or SHARED library.
 
-### Updating to Box2D 2.4
+### Updating to Box2D 3.2
 
-* Rename `Body.active` to `Body.enabled`.
-* Chains collide on one side. In QML coordinates, a chain running from right
-  to left supports bodies above it. Reverse the vertices to change sides,
-  or use an `Edge` for two-sided collisions.
-* **`DistanceJoint.length` alone no longer holds bodies a fixed distance apart.**
-  It sets the spring's rest length and has no effect at zero stiffness.
-  For a rigid connection, set both `minLength` and `maxLength` to the
-  desired distance in pixels.
-* Replace `RopeJoint` with `DistanceJoint` and set only `maxLength` in pixels.
-* Spring joints now take `stiffness` and `damping`. To convert a frequency
-  and damping ratio using the connected bodies, use
-  `onCreated: setLinearStiffness(5, 0.8)` on a mouse, distance or wheel
-  joint. For a weld joint, use `setAngularStiffness` instead.
+See the [migration guide](docs/box2d-3.2.md) for the new QML import,
+physics settings, joints, shape queries and replay. Gear and pulley joints
+are no longer available.
 
 ### Running the tests
 
@@ -62,8 +54,25 @@ Run the built example launcher from the repository root.
 
     ./build/bin/box2qml-examples
 
-The accelerometer, cannon and revolute plot examples also need the Qt Sensors,
-Qt Multimedia and Qt Charts QML modules, respectively.
+The launcher uses Qt Quick Controls. The accelerometer, cannon and revolute
+plot examples also need the Qt Sensors, Qt Multimedia and Qt Charts QML
+modules, respectively.
+
+Select a scene from the list. **Debug view** shows its physics geometry,
+and **Reset** reloads the scene with its original settings.
+
+* **Motor joint** switches the boat between spring and velocity control.
+* **Contacts** shows the contact points and normals as boxes move along
+  the conveyor. Select **Drop a box** to add another one.
+* **Cannon** detonates explosive shells at the point of contact.
+* **Character** and **Kinematic** use the same course. Walk with the left
+  and right arrow keys and jump with Space or the on-screen controls.
+* **Filtering** lets you toggle a pair's collisions and drag a query circle
+  over the falling pieces. Select **Query green only** to test bit 64.
+* **Wind tunnel** compares a circle, capsule and box under the same wind.
+* **Replay** records automatically. Tap the blocks, stop recording and
+  drag the frame slider. Select **Live** and then **Snapshot live world**
+  to step an independent copy.
 
 ### Deployment
 

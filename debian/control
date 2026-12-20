@@ -3,8 +3,8 @@ Section: libs
 Priority: extra
 Maintainer: Ville Ranki <ville.ranki@iki.fi>
 Build-Depends: debhelper (>= 11),
-               cmake (>= 3.16),
-               libbox2d-dev (>= 2.4.1),
+               cmake (>= 3.22),
+               libbox2d-dev (>= 3.2.0),
                qt6-base-dev (>= 6.5),
                qt6-declarative-dev (>= 6.5)
 Standards-Version: 4.1.3

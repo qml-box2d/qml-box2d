@@ -1,10 +1,11 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import QtQuick.Controls
 import "../shared"
 
 Rectangle {
     id: screen
+    property alias debugView: debugDraw
 
     width: 800
     height: 600
@@ -55,6 +56,8 @@ Rectangle {
     Component {
         id: jointComponent
         DistanceJoint {
+            enableSpring: true
+            enableLimit: true
             localAnchorA: Qt.point(10,10)
             localAnchorB: Qt.point(10,10)
             maxLength: lengthSlider.value
@@ -136,27 +139,9 @@ Rectangle {
         }
     }
 
-    Rectangle {
-        id: debugButton
-        x: 50
-        y: 50
-        width: 120
-        height: 30
-        Text {
-            text: "Debug view: " + (debugDraw.visible ? "on" : "off")
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: debugDraw.visible = !debugDraw.visible;
-        }
-    }
-
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         opacity: 1
         visible: false

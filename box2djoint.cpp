@@ -35,18 +35,18 @@ Box2DJoint::Box2DJoint(JointType jointType, QObject *parent) :
     mJointType(jointType),
     mCollideConnected(false),
     mComponentComplete(false),
-    mInitializePending(false),
     mBodyA(nullptr),
     mBodyB(nullptr),
-    mWorld(nullptr),
-    mJoint(nullptr)
+    mWorld(nullptr)
 {
 }
 
 Box2DJoint::~Box2DJoint()
 {
-    if (mJoint)
-        mWorld->world().DestroyJoint(mJoint);
+    if (hasJoint()) {
+        b2DestroyJoint(mJoint);
+        nullifyJoint();
+    }
 }
 
 Box2DBody *Box2DJoint::bodyA() const
@@ -71,6 +71,8 @@ void Box2DJoint::setCollideConnected(bool collideConnected)
 
     mCollideConnected = collideConnected;
 
+    if (hasJoint())
+        b2Joint_SetCollideConnected(mJoint, collideConnected);
     emit collideConnectedChanged();
 }
 
@@ -82,12 +84,9 @@ void Box2DJoint::setBodyA(Box2DBody *bodyA)
     disconnect(mBodyACreated);
     mBodyA = bodyA;
 
-    if (!bodyA || bodyA->body())
-        initialize();
-    else
-        mBodyACreated = connect(bodyA, &Box2DBody::bodyCreated, this,
-                                &Box2DJoint::initialize, Qt::SingleShotConnection);
-
+    if (bodyA)
+        mBodyACreated = connect(bodyA, &Box2DBody::bodyCreated, this, &Box2DJoint::initialize);
+    initialize();
     emit bodyAChanged();
 }
 
@@ -99,34 +98,24 @@ void Box2DJoint::setBodyB(Box2DBody *bodyB)
     disconnect(mBodyBCreated);
     mBodyB = bodyB;
 
-    if (!bodyB || bodyB->body())
-        initialize();
-    else
-        mBodyBCreated = connect(bodyB, &Box2DBody::bodyCreated, this,
-                                &Box2DJoint::initialize, Qt::SingleShotConnection);
-
+    if (bodyB)
+        mBodyBCreated = connect(bodyB, &Box2DBody::bodyCreated, this, &Box2DJoint::initialize);
+    initialize();
     emit bodyBChanged();
 }
 
 void Box2DJoint::initialize()
 {
-    // Delay initialization until the component is complete
-    if (!mComponentComplete) {
-        mInitializePending = true;
+    if (!mComponentComplete)
         return;
-    }
-    mInitializePending = false;
 
-    // Destroy any previously created joint
-    if (mJoint) {
-        mWorld->world().DestroyJoint(mJoint);
-        mJoint = nullptr;
-        mWorld = nullptr;
+    if (hasJoint()) {
+        b2DestroyJoint(mJoint);
+        nullifyJoint();
     }
-
     if (!mBodyA || !mBodyB)
         return;
-    if (!mBodyA->body() || !mBodyB->body())
+    if (B2_IS_NULL(mBodyA->body()) || B2_IS_NULL(mBodyB->body()))
         return;
 
     if (mBodyA->world() != mBodyB->world()) {
@@ -141,23 +130,185 @@ void Box2DJoint::initialize()
 
     mWorld = mBodyA->world();
     mJoint = createJoint();
-    if (mJoint)
+    if (hasJoint()) {
+        if (isCharacterJoint())
+            ++mWorld->mCharacterJointCount;
+        wakeBodies();
         emit created();
+    }
 }
 
 void Box2DJoint::componentComplete()
 {
     mComponentComplete = true;
-    if (mInitializePending)
-        initialize();
+    initialize();
+}
+
+void Box2DJoint::nullifyJoint()
+{
+    if (hasJoint() && isCharacterJoint())
+        --mWorld->mCharacterJointCount;
+    mJoint = {};
+    mWorld = nullptr;
 }
 
 void Box2DJoint::initializeJointDef(b2JointDef &def)
 {
-    def.userData.pointer = reinterpret_cast<uintptr_t>(this);
-    def.bodyA = bodyA()->body();
-    def.bodyB = bodyB()->body();
+    def.userData = this;
+    def.bodyIdA = bodyA()->body();
+    def.bodyIdB = bodyB()->body();
+    def.forceThreshold = mForceThreshold;
+    def.torqueThreshold = mTorqueThreshold;
+    def.constraintHertz = mConstraintHertz;
+    def.constraintDampingRatio = mConstraintDampingRatio;
+    def.drawScale = mDrawScale;
     def.collideConnected = mCollideConnected;
+}
+
+void Box2DJoint::wakeBodies() const
+{
+    if (hasJoint())
+        b2Joint_WakeBodies(mJoint);
+}
+
+QPointF Box2DJoint::getReactionForce() const
+{
+    return hasJoint() ? invertY(b2Joint_GetConstraintForce(mJoint)) : QPointF();
+}
+
+float Box2DJoint::getReactionTorque() const
+{
+    // Box2D 3.2.0 omits mover and pogo joints from the torque switch.
+    return hasJoint() && !isCharacterJoint() ? b2Joint_GetConstraintTorque(mJoint) : 0;
+}
+
+void Box2DAnchoredJoint::setLocalAnchorA(QPointF point)
+{
+    if (!mDefaultAnchorA && mAnchorA == point)
+        return;
+    mDefaultAnchorA = false;
+    mAnchorA = point;
+    if (hasJoint()) {
+        auto frame = b2Joint_GetLocalFrameA(joint());
+        frame.p = world()->toMeters(point);
+        b2Joint_SetLocalFrameA(joint(), frame);
+        wakeBodies();
+    }
+    emit localAnchorAChanged();
+}
+
+void Box2DAnchoredJoint::setLocalAnchorB(QPointF point)
+{
+    if (!mDefaultAnchorB && mAnchorB == point)
+        return;
+    mDefaultAnchorB = false;
+    mAnchorB = point;
+    if (hasJoint()) {
+        auto frame = b2Joint_GetLocalFrameB(joint());
+        frame.p = world()->toMeters(point);
+        b2Joint_SetLocalFrameB(joint(), frame);
+        wakeBodies();
+    }
+    emit localAnchorBChanged();
+}
+
+void Box2DAnchoredJoint::initializeFrames(b2JointDef &def, AnchorMode mode)
+{
+    initializeJointDef(def);
+    if (mode == Origins) {
+        def.localFrameA.p = world()->toMeters(mAnchorA);
+        def.localFrameB.p = world()->toMeters(mAnchorB);
+        return;
+    }
+    def.localFrameA.p = mDefaultAnchorA ? b2Body_GetLocalCenter(def.bodyIdA)
+                                       : world()->toMeters(mAnchorA);
+    if (!mDefaultAnchorB)
+        def.localFrameB.p = world()->toMeters(mAnchorB);
+    else if (mode == Centers)
+        def.localFrameB.p = b2Body_GetLocalCenter(def.bodyIdB);
+    else
+        def.localFrameB.p = b2Body_GetLocalPoint(def.bodyIdB,
+                                                 b2Body_GetWorldPoint(def.bodyIdA, def.localFrameA.p));
+}
+
+void Box2DAnchoredJoint::setReference(b2JointDef &def, bool automatic, float degrees) const
+{
+    // At the reference angle the two frames have the same world rotation.
+    const auto offset = automatic ? b2InvMulRot(b2Body_GetRotation(def.bodyIdB),
+                                                b2Body_GetRotation(def.bodyIdA))
+                                  : b2MakeRot(-toRadians(degrees));
+    def.localFrameB.q = b2MulRot(offset, def.localFrameA.q);
+}
+
+void Box2DJoint::setForceThreshold(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mForceThreshold == value)
+        return;
+    mForceThreshold = value;
+    if (hasJoint()) {
+        b2Joint_SetForceThreshold(joint(), value);
+        wakeBodies();
+    }
+    emit forceThresholdChanged();
+}
+
+void Box2DJoint::setTorqueThreshold(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mTorqueThreshold == value)
+        return;
+    mTorqueThreshold = value;
+    if (hasJoint()) {
+        b2Joint_SetTorqueThreshold(joint(), value);
+        wakeBodies();
+    }
+    emit torqueThresholdChanged();
+}
+
+void Box2DJoint::setConstraintHertz(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mConstraintHertz == value)
+        return;
+    mConstraintHertz = value;
+    if (hasJoint()) {
+        b2Joint_SetConstraintTuning(joint(), value, mConstraintDampingRatio);
+        wakeBodies();
+    }
+    emit constraintHertzChanged();
+}
+
+void Box2DJoint::setConstraintDampingRatio(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mConstraintDampingRatio == value)
+        return;
+    mConstraintDampingRatio = value;
+    if (hasJoint()) {
+        b2Joint_SetConstraintTuning(joint(), mConstraintHertz, value);
+        wakeBodies();
+    }
+    emit constraintDampingRatioChanged();
+}
+
+void Box2DJoint::setDrawScale(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mDrawScale == value)
+        return;
+    mDrawScale = value;
+    initialize();
+    emit drawScaleChanged();
+}
+
+float Box2DJoint::getLinearSeparation() const
+{
+    if (isCharacterJoint())
+        return 0;
+    return hasJoint() ? world()->toPixels(b2Joint_GetLinearSeparation(joint())) : 0;
+}
+
+float Box2DJoint::getAngularSeparation() const
+{
+    if (isCharacterJoint())
+        return 0;
+    return hasJoint() ? toDegrees(b2Joint_GetAngularSeparation(joint())) : 0;
 }
 
 #include "moc_box2djoint.cpp"

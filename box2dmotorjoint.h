@@ -28,87 +28,94 @@
 #define BOX2DMOTORJOINT_H
 
 #include "box2djoint.h"
-#include <box2d/box2d.h>
 
-class Box2DMotorJoint : public Box2DJoint
+class Box2DMotorJoint : public Box2DAnchoredJoint
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(MotorJoint)
 
-    Q_PROPERTY(QPointF linearOffset READ linearOffset WRITE setLinearOffset NOTIFY linearOffsetChanged)
-    Q_PROPERTY(float angularOffset READ angularOffset WRITE setAngularOffset NOTIFY angularOffsetChanged)
-    Q_PROPERTY(float maxForce READ maxForce WRITE setMaxForce NOTIFY maxForceChanged)
-    Q_PROPERTY(float maxTorque READ maxTorque WRITE setMaxTorque NOTIFY maxTorqueChanged)
-    Q_PROPERTY(float correctionFactor READ correctionFactor WRITE setCorrectionFactor NOTIFY correctionFactorChanged)
+    Q_PROPERTY(float localAngleA READ localAngleA WRITE setLocalAngleA NOTIFY localAngleAChanged)
+    Q_PROPERTY(float localAngleB READ localAngleB WRITE setLocalAngleB NOTIFY localAngleBChanged)
+    Q_PROPERTY(QPointF linearVelocity READ linearVelocity WRITE setLinearVelocity NOTIFY linearVelocityChanged)
+    Q_PROPERTY(float angularVelocity READ angularVelocity WRITE setAngularVelocity NOTIFY angularVelocityChanged)
+    Q_PROPERTY(float maxVelocityForce READ maxVelocityForce WRITE setMaxVelocityForce NOTIFY maxVelocityForceChanged)
+    Q_PROPERTY(float maxVelocityTorque READ maxVelocityTorque WRITE setMaxVelocityTorque NOTIFY maxVelocityTorqueChanged)
+    Q_PROPERTY(float linearHertz READ linearHertz WRITE setLinearHertz NOTIFY linearHertzChanged)
+    Q_PROPERTY(float linearDampingRatio READ linearDampingRatio WRITE setLinearDampingRatio NOTIFY linearDampingRatioChanged)
+    Q_PROPERTY(float maxSpringForce READ maxSpringForce WRITE setMaxSpringForce NOTIFY maxSpringForceChanged)
+    Q_PROPERTY(float angularHertz READ angularHertz WRITE setAngularHertz NOTIFY angularHertzChanged)
+    Q_PROPERTY(float angularDampingRatio READ angularDampingRatio WRITE setAngularDampingRatio NOTIFY angularDampingRatioChanged)
+    Q_PROPERTY(float maxSpringTorque READ maxSpringTorque WRITE setMaxSpringTorque NOTIFY maxSpringTorqueChanged)
 
 public:
     explicit Box2DMotorJoint(QObject *parent = nullptr);
 
-    QPointF linearOffset() const;
-    void setLinearOffset(const QPointF & linearOffset);
+    float localAngleA() const { return mLocalAngleA; }
+    void setLocalAngleA(float value);
 
-    float angularOffset() const;
-    void setAngularOffset(float angularOffset);
+    float localAngleB() const { return mLocalAngleB; }
+    void setLocalAngleB(float value);
 
-    float maxForce() const;
-    void setMaxForce(float maxForce);
+    QPointF linearVelocity() const { return mLinearVelocity; }
+    void setLinearVelocity(QPointF value);
 
-    float maxTorque() const;
-    void setMaxTorque(float maxTorque);
+    float angularVelocity() const { return mAngularVelocity; }
+    void setAngularVelocity(float value);
 
-    float correctionFactor() const;
-    void setCorrectionFactor(float correctionFactor);
+    float maxVelocityForce() const { return mMaxVelocityForce; }
+    void setMaxVelocityForce(float value);
 
-    b2MotorJoint *motorJoint() const;
+    float maxVelocityTorque() const { return mMaxVelocityTorque; }
+    void setMaxVelocityTorque(float value);
+
+    float linearHertz() const { return mLinearHertz; }
+    void setLinearHertz(float value);
+
+    float linearDampingRatio() const { return mLinearDampingRatio; }
+    void setLinearDampingRatio(float value);
+
+    float maxSpringForce() const { return mMaxSpringForce; }
+    void setMaxSpringForce(float value);
+
+    float angularHertz() const { return mAngularHertz; }
+    void setAngularHertz(float value);
+
+    float angularDampingRatio() const { return mAngularDampingRatio; }
+    void setAngularDampingRatio(float value);
+
+    float maxSpringTorque() const { return mMaxSpringTorque; }
+    void setMaxSpringTorque(float value);
 
 signals:
-    void linearOffsetChanged();
-    void angularOffsetChanged();
-    void maxForceChanged();
-    void maxTorqueChanged();
-    void correctionFactorChanged();
+    void localAngleAChanged();
+    void localAngleBChanged();
+    void linearVelocityChanged();
+    void angularVelocityChanged();
+    void maxVelocityForceChanged();
+    void maxVelocityTorqueChanged();
+    void linearHertzChanged();
+    void linearDampingRatioChanged();
+    void maxSpringForceChanged();
+    void angularHertzChanged();
+    void angularDampingRatioChanged();
+    void maxSpringTorqueChanged();
 
 protected:
-    b2Joint *createJoint() override;
+    b2JointId createJoint() override;
 
 private:
-    QPointF m_linearOffset;
-    float m_angularOffset;
-    float m_maxForce;
-    float m_maxTorque;
-    float m_correctionFactor;
-    bool m_defaultLinearOffset;
-    bool m_defaultAngularOffset;
+    float mLocalAngleA = 0;
+    float mLocalAngleB = 0;
+    QPointF mLinearVelocity = {};
+    float mAngularVelocity = 0;
+    float mMaxVelocityForce = 0;
+    float mMaxVelocityTorque = 0;
+    float mLinearHertz = 0;
+    float mLinearDampingRatio = 0;
+    float mMaxSpringForce = 0;
+    float mAngularHertz = 0;
+    float mAngularDampingRatio = 0;
+    float mMaxSpringTorque = 0;
 };
-
-inline QPointF Box2DMotorJoint::linearOffset() const
-{
-    return m_linearOffset;
-}
-
-inline float Box2DMotorJoint::angularOffset() const
-{
-    return m_angularOffset;
-}
-
-inline float Box2DMotorJoint::maxForce() const
-{
-    return m_maxForce;
-}
-
-inline float Box2DMotorJoint::maxTorque() const
-{
-    return m_maxTorque;
-}
-
-inline float Box2DMotorJoint::correctionFactor() const
-{
-    return m_correctionFactor;
-}
-
-inline b2MotorJoint *Box2DMotorJoint::motorJoint() const
-{
-    return static_cast<b2MotorJoint*>(joint());
-}
 
 #endif // BOX2DMOTORJOINT_H

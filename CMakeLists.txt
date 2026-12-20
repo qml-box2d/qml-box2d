@@ -20,7 +20,7 @@
 #    misrepresented as being the original software.
 # 3. This notice may not be removed or altered from any source distribution.
 #
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.22)
 project(qmlbox2d)
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
@@ -54,30 +54,28 @@ endif()
 set(QML_BOX2D_SOURCES
     box2dbody.cpp
     box2dbody.h
-    box2dcontact.cpp
-    box2dcontact.h
     box2ddebugdraw.cpp
     box2ddebugdraw.h
     box2ddistancejoint.cpp
     box2ddistancejoint.h
+    box2dfilterjoint.cpp
+    box2dfilterjoint.h
     box2dfixture.cpp
     box2dfixture.h
-    box2dfrictionjoint.cpp
-    box2dfrictionjoint.h
-    box2dgearjoint.cpp
-    box2dgearjoint.h
     box2djoint.cpp
     box2djoint.h
     box2dmotorjoint.cpp
     box2dmotorjoint.h
-    box2dmousejoint.cpp
-    box2dmousejoint.h
+    box2dmoverjoint.cpp
+    box2dmoverjoint.h
+    box2dpogojoint.cpp
+    box2dpogojoint.h
     box2dprismaticjoint.cpp
     box2dprismaticjoint.h
-    box2dpulleyjoint.cpp
-    box2dpulleyjoint.h
     box2draycast.cpp
     box2draycast.h
+    box2dreplay.cpp
+    box2dreplay.h
     box2drevolutejoint.cpp
     box2drevolutejoint.h
     box2dweldjoint.cpp
@@ -134,15 +132,14 @@ PRIVATE
 qt_add_qml_module(${QML_BOX2D_LIBRARY_NAME}
     URI Box2D
     DEPENDENCIES QtQuick
-    VERSION 2.0
+    VERSION 3.0
     PLUGIN_TARGET ${QML_BOX2D_LIBRARY_NAME}
     OUTPUT_DIRECTORY "${PLUGIN_DEST_DIR}"
     CLASS_NAME Box2DPlugin
 )
 
 if(USE_SYSTEM_BOX2D)
-  find_package(box2d 2.4.1 CONFIG REQUIRED)
-  target_link_libraries(${QML_BOX2D_LIBRARY_NAME} PUBLIC box2d::box2d)
+  find_package(box2d 3.2.0 CONFIG REQUIRED)
 else()
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/box2d/CMakeLists.txt")
     message(FATAL_ERROR "Run 'git submodule update --init external/box2d' to fetch Box2D")
@@ -153,15 +150,19 @@ else()
     set(BUILD_SHARED_LIBS OFF)
     set(CMAKE_AUTOMOC OFF)
     set(CMAKE_AUTOUIC OFF)
-    option(BOX2D_BUILD_UNIT_TESTS "Build the Box2D unit tests" OFF)
-    option(BOX2D_BUILD_TESTBED "Build the Box2D testbed" OFF)
     add_subdirectory(external/box2d EXCLUDE_FROM_ALL)
     set_target_properties(box2d PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+    # Guard zero-length clears in the bundled 3.2.0 snapshot reader.
+    get_target_property(sources box2d SOURCES)
+    list(TRANSFORM sources REPLACE "^snapshot[.]c$" "${CMAKE_CURRENT_SOURCE_DIR}/compat/box2d-snapshot.c")
+    set_property(TARGET box2d PROPERTY SOURCES "${sources}")
   endfunction()
 
   add_bundled_box2d()
-  target_link_libraries(${QML_BOX2D_LIBRARY_NAME} PUBLIC box2d)
 endif()
+
+target_link_libraries(${QML_BOX2D_LIBRARY_NAME} PUBLIC box2d::box2d)
 
 if(BUILD_EXAMPLES)
     add_subdirectory(examples)

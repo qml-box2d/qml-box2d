@@ -1,9 +1,10 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Item {
     id: revoluteArea
+    property alias debugView: debugDraw
     width: parent.width
     height: parent.height
     focus: true
@@ -15,7 +16,7 @@ Item {
     readonly property int jointPosY: (revoluteArea.height / 2) - (rodDiameter / 2) 
 
     function getJointAngle() {
-        return revolute.getJointAngle()
+        return revolute.getJointAngle() + revolute.referenceAngle
     }
 
     function getJointSpeed() {
@@ -34,11 +35,11 @@ Item {
     }
 
 
-    MouseJoint {
+    MotorJoint {
         id: mouseJoint
         bodyA: anchor
-        onCreated: setLinearStiffness(5, 0.8)
-        maxForce: 100
+        linearHertz: 5
+        linearDampingRatio: 0.8
     }
 
     MouseArea {
@@ -47,14 +48,17 @@ Item {
 
         onPressed: {
             if (pressedBody != null) {
-                mouseJoint.maxForce = pressedBody.getMass() * 500;
-                mouseJoint.target = Qt.point(mouseX, mouseY);
+                mouseJoint.maxSpringForce = pressedBody.getMass() * 500;
+                const point = Qt.point(mouseX, mouseY)
+                mouseJoint.localAnchorA = anchor.toLocalPoint(point)
+                mouseJoint.localAnchorB = pressedBody.toLocalPoint(point)
                 mouseJoint.bodyB = pressedBody;
             }
         }
 
         onPositionChanged: {
-            mouseJoint.target = Qt.point(mouseX, mouseY);
+            if (mouseJoint.bodyB)
+                mouseJoint.localAnchorA = anchor.toLocalPoint(Qt.point(mouseX, mouseY))
         }
 
         onReleased: {
@@ -136,48 +140,18 @@ Item {
         bodyB: rod.body
         localAnchorA: Qt.point(20,20)
         enableLimit: true
-        lowerAngle: 267
-        upperAngle: -87
+        referenceAngle: 90
+        lowerAngle: -177
+        upperAngle: 177
     }
 
     // Debug
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         opacity: 0.5
         visible: false
     }
-
-    Rectangle {
-        id: debugButton
-        x: 30
-        y: 30
-        width: debugButtonText.width + 20
-        height: 30
-
-        Item {
-            anchors.centerIn: parent
-            anchors.margins: 10
-            Text {
-                id: debugButtonText
-                text: "DebugDraw"
-                anchors.centerIn: parent
-                anchors.margins: 10
-            }
-        }
-
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            acceptedButtons: Qt.LeftButton
-            anchors.fill: parent
-            propagateComposedEvents: false
-            onPressed: {
-                debugDraw.visible = !debugDraw.visible
-            }
-        }
-    }
-
 
 }

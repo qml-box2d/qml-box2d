@@ -1,8 +1,9 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 
 Image {
     id: screen
+    property alias debugView: debugDraw
     width: 640
     height: 480
 
@@ -42,15 +43,11 @@ Image {
 
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         anchors.fill: parent
         opacity: 0.75
         visible: false
     }
 
-    MouseArea {
-        id: debugMouseArea
-        anchors.fill: parent
-        onPressed: debugDraw.visible = !debugDraw.visible
-    }
 }

@@ -23,95 +23,57 @@
  * 3. This notice may not be removed or altered from any source distribution.
  */
 
-#ifndef BOX2WELDJOINT_H
-#define BOX2WELDJOINT_H
+#ifndef BOX2DWELDJOINT_H
+#define BOX2DWELDJOINT_H
 
 #include "box2djoint.h"
-#include <box2d/box2d.h>
 
-class Box2DWeldJoint : public Box2DJoint
+class Box2DWeldJoint : public Box2DAnchoredJoint
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(WeldJoint)
 
     Q_PROPERTY(float referenceAngle READ referenceAngle WRITE setReferenceAngle NOTIFY referenceAngleChanged)
-    Q_PROPERTY(float stiffness READ stiffness WRITE setStiffness NOTIFY stiffnessChanged)
-    Q_PROPERTY(float damping READ damping WRITE setDamping NOTIFY dampingChanged)
-    Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
-    Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
+    Q_PROPERTY(float linearHertz READ linearHertz WRITE setLinearHertz NOTIFY linearHertzChanged)
+    Q_PROPERTY(float linearDampingRatio READ linearDampingRatio WRITE setLinearDampingRatio NOTIFY linearDampingRatioChanged)
+    Q_PROPERTY(float angularHertz READ angularHertz WRITE setAngularHertz NOTIFY angularHertzChanged)
+    Q_PROPERTY(float angularDampingRatio READ angularDampingRatio WRITE setAngularDampingRatio NOTIFY angularDampingRatioChanged)
 
 public:
     explicit Box2DWeldJoint(QObject *parent = nullptr);
 
-    float referenceAngle() const;
-    void setReferenceAngle(float referenceAngle);
+    float referenceAngle() const { return mReferenceAngle; }
+    void setReferenceAngle(float value);
 
-    float stiffness() const;
-    void setStiffness(float stiffness);
+    float linearHertz() const { return mLinearHertz; }
+    void setLinearHertz(float value);
 
-    float damping() const;
-    void setDamping(float damping);
+    float linearDampingRatio() const { return mLinearDampingRatio; }
+    void setLinearDampingRatio(float value);
 
-    QPointF localAnchorA() const;
-    void setLocalAnchorA(const QPointF &localAnchorA);
+    float angularHertz() const { return mAngularHertz; }
+    void setAngularHertz(float value);
 
-    QPointF localAnchorB() const;
-    void setLocalAnchorB(const QPointF &localAnchorB);
-
-    b2WeldJoint *weldJoint() const;
-
-    Q_INVOKABLE void setAngularStiffness(float frequencyHz, float dampingRatio);
+    float angularDampingRatio() const { return mAngularDampingRatio; }
+    void setAngularDampingRatio(float value);
 
 signals:
     void referenceAngleChanged();
-    void stiffnessChanged();
-    void dampingChanged();
-    void localAnchorAChanged();
-    void localAnchorBChanged();
+    void linearHertzChanged();
+    void linearDampingRatioChanged();
+    void angularHertzChanged();
+    void angularDampingRatioChanged();
 
 protected:
-    b2Joint *createJoint() override;
+    b2JointId createJoint() override;
 
 private:
-    QPointF m_localAnchorA;
-    QPointF m_localAnchorB;
-    float m_referenceAngle;
-    float m_stiffness;
-    float m_damping;
-
-    bool m_defaultLocalAnchorA;
-    bool m_defaultLocalAnchorB;
-    bool m_defaultReferenceAngle;
+    float mReferenceAngle = 0;
+    bool mDefaultReferenceAngle = true;
+    float mLinearHertz = 0;
+    float mLinearDampingRatio = 0;
+    float mAngularHertz = 0;
+    float mAngularDampingRatio = 0;
 };
 
-inline QPointF Box2DWeldJoint::localAnchorA() const
-{
-    return m_localAnchorA;
-}
-
-inline QPointF Box2DWeldJoint::localAnchorB() const
-{
-    return m_localAnchorB;
-}
-
-inline float Box2DWeldJoint::referenceAngle() const
-{
-    return m_referenceAngle;
-}
-
-inline float Box2DWeldJoint::stiffness() const
-{
-    return m_stiffness;
-}
-
-inline float Box2DWeldJoint::damping() const
-{
-    return m_damping;
-}
-
-inline b2WeldJoint *Box2DWeldJoint::weldJoint() const
-{
-    return static_cast<b2WeldJoint*>(joint());
-}
-
-#endif // BOX2WELDJOINT_H
+#endif // BOX2DWELDJOINT_H

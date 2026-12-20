@@ -1,10 +1,10 @@
 import QtQuick
-import Box2D 2.0
-import QtQuick.Controls
+import Box2D 3.0
 import "../shared"
 
 Rectangle {
     id: screen
+    property alias debugView: debugDraw
     width: 800
     height: 600
     color: "#EFEFFF"
@@ -205,7 +205,11 @@ Rectangle {
         enableMotor: true
         motorSpeed: body.k * body.speed
         maxMotorTorque: torqueSlider.value
-        onCreated: setLinearStiffness(10, 0.7)
+        hertz: stiffness.value
+        dampingRatio: damping.value
+        enableLimit: true
+        lowerTranslation: -travel.value
+        upperTranslation: travel.value
     }
 
     WheelJoint {
@@ -217,107 +221,32 @@ Rectangle {
         enableMotor: true
         motorSpeed: body.k * body.speed
         maxMotorTorque: torqueSlider.value
-        onCreated: setLinearStiffness(10, 0.7)
+        hertz: stiffness.value
+        dampingRatio: damping.value
+        enableLimit: true
+        lowerTranslation: -travel.value
+        upperTranslation: travel.value
     }
 
-    Rectangle {
-        id: debugButton
-        x: 50
-        y: 50
-        width: 120
-        height: 30
-        Text {
-            text: "Debug view: " + (debugDraw.visible ? "on" : "off")
-            anchors.centerIn: parent
+    property Item controls: DemoPanel {
+        description: "Drive off the ledge, then reverse to climb the ramp. Debug view shows the suspension."
+        Row {
+            spacing: 6
+            DemoButton { width: 98; text: "Left"; checked: body.k < 0; onClicked: body.k = -1 }
+            DemoButton { width: 98; text: "Right"; checked: body.k > 0; onClicked: body.k = 1 }
         }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: debugDraw.visible = !debugDraw.visible;
-        }
-    }
-    Text {
-        id: leftMotorState
-        x: 180
-        y: 50
-        width: 200
-        text : "Speed: " + speedSlider.value +
-               "\nTorque: " + torqueSlider.value
-    }
-
-    Slider {
-        id: speedSlider
-        x: 50
-        y: 90
-        width: 120
-        height: 20
-        from: 0
-        to: 720
-        value: 0
-        stepSize: 1
-    }
-    Slider {
-        id: torqueSlider
-        x: 50
-        y: 120
-        width: 120
-        height: 20
-        from: 1
-        to: 100
-        value: 50
-        stepSize: 1
-    }
-    Rectangle {
-        id: leftButton
-        x: 50
-        y: 150
-        width: 30
-        height: 30
-        color: body.k > 0 ? "#FFF" : "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        Image {
-            width: 24
-            height: 24
-            anchors.centerIn: parent
-            source: "images/arrow.png"
-            MouseArea {
-                anchors.fill: parent
-                onClicked: {
-                    body.k = -1
-                }
-            }
-        }
-    }
-    Rectangle {
-        id: rightButton
-        x: 90
-        y: 150
-        width: 30
-        height: 30
-        color: body.k < 0 ? "#FFF" : "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        Image {
-            width: 24
-            height: 24
-            anchors.centerIn: parent
-            source: "images/arrow.png"
-            rotation: 180
-            MouseArea {
-                anchors.fill: parent
-                onClicked: body.k = 1
-            }
-        }
+        ParameterSlider { id: speedSlider; label: "Speed"; to: 720; value: 360; unit: "°/s" }
+        ParameterSlider { id: torqueSlider; label: "Torque"; from: 1; to: 100; value: 50; unit: " Nm" }
+        ParameterSlider { id: stiffness; label: "Suspension"; from: 1; to: 20; value: 10; unit: " Hz" }
+        ParameterSlider { id: damping; label: "Damping ratio"; to: 2; value: 0.7; stepSize: 0.05; decimals: 2 }
+        ParameterSlider { id: travel; label: "Travel per side"; to: 40; value: 20; unit: " px" }
     }
 
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         opacity: 0.5
-        z: 1
         visible: false
     }
 
@@ -332,7 +261,7 @@ Rectangle {
         repeat: true
         onTriggered: {
             var newBox = ballsComponent.createObject(screen);
-            newBox.x = xPos(); 40 + Math.round(Math.random() * 720);
+            newBox.x = xPos()
             newBox.y = 50;
         }
     }

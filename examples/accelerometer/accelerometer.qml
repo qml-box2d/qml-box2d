@@ -1,10 +1,11 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import QtSensors
 import "../shared"
 
 Image {
     id: screen
+    property alias debugView: debugDraw
 
     width: 640
     height: 480
@@ -26,16 +27,11 @@ Image {
 
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         opacity: 0.75
         visible: false
     }
-    MouseArea {
-        id: debugMouseArea
-        anchors.fill: screen
-        onPressed: debugDraw.visible = !debugDraw.visible
-    }
-
     Accelerometer {
         Component.onCompleted: start()
         onReadingChanged: {

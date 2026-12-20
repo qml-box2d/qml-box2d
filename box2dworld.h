@@ -30,19 +30,24 @@
 
 #include <QtQml/qqmlregistration.h>
 #include <QAbstractAnimation>
-#include <QQuickItem>
+#include <QPointer>
+#include <QPointF>
+#include <QList>
+#include <QRectF>
+#include <QVariantMap>
+#include <QQmlParserStatus>
 
 #include <box2d/box2d.h>
 
-class Box2DContact;
-class Box2DFixture;
-class Box2DJoint;
+class Box2DBody;
 class Box2DWorld;
 class Box2DRayCast;
-class ContactListener;
-class StepDriver;
+class Box2DReplay;
+class Box2DFixture;
+class Box2DCapsule;
 
-Q_MOC_INCLUDE("box2dcontact.h")
+Q_MOC_INCLUDE("box2dreplay.h")
+Q_MOC_INCLUDE("box2dfixture.h")
 Q_MOC_INCLUDE("box2draycast.h")
 
 /**
@@ -64,7 +69,6 @@ private:
     Box2DWorld *mWorld;
 };
 
-
 /**
  * A property group for getting profiling data.
  */
@@ -74,84 +78,118 @@ class Box2DProfile : public QObject
     QML_NAMED_ELEMENT(Profile)
     QML_UNCREATABLE("Property group of World")
 
-    Q_PROPERTY(float step READ step CONSTANT)
-    Q_PROPERTY(float collide READ collide CONSTANT)
-    Q_PROPERTY(float solve READ solve CONSTANT)
-    Q_PROPERTY(float solveInit READ solveInit CONSTANT)
-    Q_PROPERTY(float solveVelocity READ solveVelocity CONSTANT)
-    Q_PROPERTY(float solvePosition READ solvePosition CONSTANT)
-    Q_PROPERTY(float broadphase READ broadphase CONSTANT)
-    Q_PROPERTY(float solveTOI READ solveTOI CONSTANT)
-    Q_PROPERTY(float synchronize READ synchronize CONSTANT)
-    Q_PROPERTY(float emitSignals READ emitSignals CONSTANT)
+    Q_PROPERTY(float step READ step NOTIFY changed)
+    Q_PROPERTY(float collide READ collide NOTIFY changed)
+    Q_PROPERTY(float solve READ solve NOTIFY changed)
+    Q_PROPERTY(float pairs READ pairs NOTIFY changed)
+    Q_PROPERTY(float sensors READ sensors NOTIFY changed)
+    Q_PROPERTY(float solverSetup READ solverSetup NOTIFY changed)
+    Q_PROPERTY(float constraints READ constraints NOTIFY changed)
+    Q_PROPERTY(float prepareConstraints READ prepareConstraints NOTIFY changed)
+    Q_PROPERTY(float integrateVelocities READ integrateVelocities NOTIFY changed)
+    Q_PROPERTY(float warmStart READ warmStart NOTIFY changed)
+    Q_PROPERTY(float solveImpulses READ solveImpulses NOTIFY changed)
+    Q_PROPERTY(float integratePositions READ integratePositions NOTIFY changed)
+    Q_PROPERTY(float relaxImpulses READ relaxImpulses NOTIFY changed)
+    Q_PROPERTY(float restitution READ restitution NOTIFY changed)
+    Q_PROPERTY(float storeImpulses READ storeImpulses NOTIFY changed)
+    Q_PROPERTY(float splitIslands READ splitIslands NOTIFY changed)
+    Q_PROPERTY(float transforms READ transforms NOTIFY changed)
+    Q_PROPERTY(float sensorHits READ sensorHits NOTIFY changed)
+    Q_PROPERTY(float jointEvents READ jointEvents NOTIFY changed)
+    Q_PROPERTY(float hitEvents READ hitEvents NOTIFY changed)
+    Q_PROPERTY(float refit READ refit NOTIFY changed)
+    Q_PROPERTY(float bullets READ bullets NOTIFY changed)
+    Q_PROPERTY(float sleepIslands READ sleepIslands NOTIFY changed)
+    Q_PROPERTY(float synchronize READ synchronize NOTIFY changed)
+    Q_PROPERTY(float emitSignals READ emitSignals NOTIFY changed)
 
 public:
-    explicit Box2DProfile(b2World *world, QObject *parent = nullptr)
-        : QObject(parent)
-        , mWorld(world)
-    {}
+    using QObject::QObject;
 
-    float step() const;
-    float collide() const;
-    float solve() const;
-    float solveInit() const;
-    float solveVelocity() const;
-    float solvePosition() const;
-    float broadphase() const;
-    float solveTOI() const;
-    float synchronize() const;
-    float emitSignals() const;
+    float step() const { return mProfile.step; }
+    float collide() const { return mProfile.collide; }
+    float solve() const { return mProfile.solve; }
+    float pairs() const { return mProfile.pairs; }
+    float sensors() const { return mProfile.sensors; }
+    float solverSetup() const { return mProfile.solverSetup; }
+    float constraints() const { return mProfile.constraints; }
+    float prepareConstraints() const { return mProfile.prepareConstraints; }
+    float integrateVelocities() const { return mProfile.integrateVelocities; }
+    float warmStart() const { return mProfile.warmStart; }
+    float solveImpulses() const { return mProfile.solveImpulses; }
+    float integratePositions() const { return mProfile.integratePositions; }
+    float relaxImpulses() const { return mProfile.relaxImpulses; }
+    float restitution() const { return mProfile.restitution; }
+    float storeImpulses() const { return mProfile.storeImpulses; }
+    float splitIslands() const { return mProfile.splitIslands; }
+    float transforms() const { return mProfile.transforms; }
+    float sensorHits() const { return mProfile.sensorHits; }
+    float jointEvents() const { return mProfile.jointEvents; }
+    float hitEvents() const { return mProfile.hitEvents; }
+    float refit() const { return mProfile.refit; }
+    float bullets() const { return mProfile.bullets; }
+    float sleepIslands() const { return mProfile.sleepIslands; }
+    float synchronize() const { return mSynchronize; }
+    float emitSignals() const { return mEmitSignals; }
+
+signals:
+    void changed();
 
 private:
     friend class Box2DWorld;
-
-    b2World *mWorld;
-    float mSynchronize;
-    float mEmitSignals;
+    b2Profile mProfile = {};
+    float mSynchronize = 0;
+    float mEmitSignals = 0;
 };
 
-
-/**
- * Wrapper class around a Box2D world.
- */
-class Box2DWorld : public QObject, public QQmlParserStatus, b2DestructionListener
+class Box2DWorld : public QObject, public QQmlParserStatus
 {
     Q_OBJECT
     QML_NAMED_ELEMENT(World)
 
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
+    Q_PROPERTY(bool doublePrecision READ doublePrecision CONSTANT)
     Q_PROPERTY(bool running READ isRunning WRITE setRunning NOTIFY runningChanged)
     Q_PROPERTY(float timeStep READ timeStep WRITE setTimeStep NOTIFY timeStepChanged)
-    Q_PROPERTY(int velocityIterations READ velocityIterations WRITE setVelocityIterations NOTIFY velocityIterationsChanged)
-    Q_PROPERTY(int positionIterations READ positionIterations WRITE setPositionIterations NOTIFY positionIterationsChanged)
+    Q_PROPERTY(int subStepCount READ subStepCount WRITE setSubStepCount NOTIFY subStepCountChanged)
     Q_PROPERTY(QPointF gravity READ gravity WRITE setGravity NOTIFY gravityChanged)
-    Q_PROPERTY(bool autoClearForces READ autoClearForces WRITE setAutoClearForces NOTIFY autoClearForcesChanged)
     Q_PROPERTY(Box2DProfile *profile READ profile NOTIFY stepped)
     Q_PROPERTY(float pixelsPerMeter READ pixelsPerMeter WRITE setPixelsPerMeter NOTIFY pixelsPerMeterChanged)
     Q_PROPERTY(bool enableContactEvents READ enableContactEvents WRITE setEnableContactEvents NOTIFY enableContactEventsChanged)
 
     Q_INTERFACES(QQmlParserStatus)
 
+    Q_PROPERTY(bool enableSleeping READ enableSleeping WRITE setEnableSleeping NOTIFY enableSleepingChanged)
+    Q_PROPERTY(bool enableContinuous READ enableContinuous WRITE setEnableContinuous NOTIFY enableContinuousChanged)
+    Q_PROPERTY(bool enableRestitutionPropagation READ enableRestitutionPropagation WRITE setEnableRestitutionPropagation NOTIFY enableRestitutionPropagationChanged)
+    Q_PROPERTY(int restitutionIterations READ restitutionIterations WRITE setRestitutionIterations NOTIFY restitutionIterationsChanged)
+    Q_PROPERTY(float restitutionThreshold READ restitutionThreshold WRITE setRestitutionThreshold NOTIFY restitutionThresholdChanged)
+    Q_PROPERTY(float hitEventThreshold READ hitEventThreshold WRITE setHitEventThreshold NOTIFY hitEventThresholdChanged)
+    Q_PROPERTY(float maxLinearSpeed READ maxLinearSpeed WRITE setMaxLinearSpeed NOTIFY maxLinearSpeedChanged)
+    Q_PROPERTY(float contactHertz READ contactHertz WRITE setContactHertz NOTIFY contactHertzChanged)
+    Q_PROPERTY(float contactDampingRatio READ contactDampingRatio WRITE setContactDampingRatio NOTIFY contactDampingRatioChanged)
+    Q_PROPERTY(float contactSpeed READ contactSpeed WRITE setContactSpeed NOTIFY contactSpeedChanged)
+    Q_PROPERTY(bool enableWarmStarting READ enableWarmStarting WRITE setEnableWarmStarting NOTIFY enableWarmStartingChanged)
+    Q_PROPERTY(float contactRecycleDistance READ contactRecycleDistance WRITE setContactRecycleDistance NOTIFY contactRecycleDistanceChanged)
+    Q_PROPERTY(int workerCount READ workerCount WRITE setWorkerCount NOTIFY workerCountChanged)
+
 public:
     explicit Box2DWorld(QObject *parent = nullptr);
     ~Box2DWorld() override;
 
+    bool doublePrecision() const { return sizeof(b2Pos) > sizeof(b2Vec2); }
     float timeStep() const;
     void setTimeStep(float timeStep);
 
     bool isRunning() const;
     void setRunning(bool running);
 
-    int velocityIterations() const;
-    void setVelocityIterations(int iterations);
-
-    int positionIterations() const;
-    void setPositionIterations(int iterations);
+    int subStepCount() const;
+    void setSubStepCount(int count);
 
     QPointF gravity() const;
     void setGravity(const QPointF &gravity);
-
-    bool autoClearForces() const;
-    void setAutoClearForces(bool autoClearForces);
 
     Box2DProfile *profile() const;
 
@@ -170,113 +208,125 @@ public:
 
     QPointF toPixels(const b2Vec2 &vec) const;
     b2Vec2 toMeters(const QPointF &point) const;
-
-    bool isSynchronizing() const;
+    b2Pos toPosition(const QPointF &point) const;
+#ifdef BOX2D_DOUBLE_PRECISION
+    QPointF toPixels(const b2Pos &position) const;
+#endif
 
     void classBegin() override;
     void componentComplete() override;
 
-    b2World &world();
+    b2WorldId world() const { return mWorld; }
 
-    // b2DestructionListener interface
-    void SayGoodbye(b2Joint *joint) override;
-    void SayGoodbye(b2Fixture *fixture) override;
+    bool recording() const { return mRecording != nullptr; }
+    Q_INVOKABLE void startRecording();
+    Q_INVOKABLE Box2DReplay *stopRecording();
+    Q_INVOKABLE Box2DReplay *snapshot() const;
 
     Q_INVOKABLE void step();
-    Q_INVOKABLE void clearForces();
     Q_INVOKABLE void rayCast(Box2DRayCast *rayCast,
                              const QPointF &point1,
                              const QPointF &point2);
-    static Box2DWorld * defaultWorld();
+    Q_INVOKABLE QVariantMap rayCastClosest(QPointF from, QPointF to, QVariantMap filter = {}) const;
+    Q_INVOKABLE void shapeCast(Box2DRayCast *cast, QPointF from, QPointF to,
+                               const QVariantList &points, float radius = 0);
+    Q_INVOKABLE QList<Box2DFixture *> overlapAABB(QRectF bounds, QVariantMap filter = {}) const;
+    Q_INVOKABLE QList<Box2DFixture *> overlapShape(QPointF origin, const QVariantList &points,
+                                                  float radius = 0, QVariantMap filter = {}) const;
+    Q_INVOKABLE float castMover(Box2DCapsule *capsule, QPointF position, QPointF delta,
+                                QVariantMap filter = {}) const;
+    Q_INVOKABLE QVariantMap moveCapsule(Box2DCapsule *capsule, QPointF position, QPointF delta,
+                                        QVariantMap filter = {}) const;
+    Q_INVOKABLE void explode(QPointF position, float radius, float impulsePerLength,
+                             float falloff = 0, QVariantMap filter = {});
+    static Box2DWorld *defaultWorld();
+
+    bool enableSleeping() const { return mWorldDef.enableSleep; }
+    void setEnableSleeping(bool value);
+
+    bool enableContinuous() const { return mWorldDef.enableContinuous; }
+    void setEnableContinuous(bool value);
+
+    bool enableRestitutionPropagation() const { return mWorldDef.enableRestitutionPropagation; }
+    void setEnableRestitutionPropagation(bool value);
+
+    int restitutionIterations() const { return mWorldDef.restitutionIterations; }
+    void setRestitutionIterations(int value);
+
+    float restitutionThreshold() const { return mWorldDef.restitutionThreshold; }
+    void setRestitutionThreshold(float value);
+
+    float hitEventThreshold() const { return mWorldDef.hitEventThreshold; }
+    void setHitEventThreshold(float value);
+
+    float maxLinearSpeed() const { return mWorldDef.maximumLinearSpeed; }
+    void setMaxLinearSpeed(float value);
+
+    float contactHertz() const { return mWorldDef.contactHertz; }
+    void setContactHertz(float value);
+
+    float contactDampingRatio() const { return mWorldDef.contactDampingRatio; }
+    void setContactDampingRatio(float value);
+
+    float contactSpeed() const { return mWorldDef.contactSpeed; }
+    void setContactSpeed(float value);
+
+    bool enableWarmStarting() const { return B2_IS_NON_NULL(mWorld) && b2World_IsWarmStartingEnabled(mWorld); }
+    void setEnableWarmStarting(bool value);
+
+    float contactRecycleDistance() const { return B2_IS_NON_NULL(mWorld) ? b2World_GetContactRecycleDistance(mWorld) : 0; }
+    void setContactRecycleDistance(float value);
+
+    int workerCount() const { return B2_IS_NON_NULL(mWorld) ? b2World_GetWorkerCount(mWorld) : 0; }
+    void setWorkerCount(int value);
+
+    Q_INVOKABLE QVariantMap getCounters() const;
+    Q_INVOKABLE QString getStateHash() const;
+    Q_INVOKABLE QRectF getBounds() const;
 
 signals:
-    void preSolve(Box2DContact * contact);
-    void postSolve(Box2DContact * contact);
-
+    void enableSleepingChanged();
+    void enableContinuousChanged();
+    void enableRestitutionPropagationChanged();
+    void restitutionIterationsChanged();
+    void restitutionThresholdChanged();
+    void hitEventThresholdChanged();
+    void maxLinearSpeedChanged();
+    void contactHertzChanged();
+    void contactDampingRatioChanged();
+    void contactSpeedChanged();
+    void enableWarmStartingChanged();
+    void contactRecycleDistanceChanged();
+    void workerCountChanged();
     void timeStepChanged();
-    void velocityIterationsChanged();
-    void positionIterationsChanged();
+    void subStepCountChanged();
     void gravityChanged();
-    void autoClearForcesChanged();
     void runningChanged();
+    void recordingChanged();
     void stepped();
     void enableContactEventsChanged();
     void pixelsPerMeterChanged();
 
-protected:
-    void enableContactListener(bool enable);
-
 private:
-    b2World mWorld;
-    ContactListener *mContactListener;
+    friend class Box2DBody;
+    friend class Box2DJoint;
+    friend class Box2DDebugDraw;
+    int mCharacterJointCount = 0;
+    QList<QPointer<Box2DBody>> mBodies;
+    b2WorldDef mWorldDef = b2DefaultWorldDef();
+    b2WorldId mWorld;
+    b2Recording *mRecording = nullptr;
+    bool mStepping = false;
     float mTimeStep;
-    int mVelocityIterations;
-    int mPositionIterations;
+    int mSubStepCount;
     bool mComponentComplete;
     bool mIsRunning;
-    bool mSynchronizing;
     StepDriver *mStepDriver;
     Box2DProfile *mProfile;
     bool mEnableContactEvents;
     float mPixelsPerMeter;
 };
 
-
-inline float Box2DProfile::step() const
-{
-    return mWorld->GetProfile().step;
-}
-
-inline float Box2DProfile::collide() const
-{
-    return mWorld->GetProfile().collide;
-}
-
-inline float Box2DProfile::solve() const
-{
-    return mWorld->GetProfile().solve;
-}
-
-inline float Box2DProfile::solveInit() const
-{
-    return mWorld->GetProfile().solveInit;
-}
-
-inline float Box2DProfile::solveVelocity() const
-{
-    return mWorld->GetProfile().solveVelocity;
-}
-
-inline float Box2DProfile::solvePosition() const
-{
-    return mWorld->GetProfile().solvePosition;
-}
-
-inline float Box2DProfile::broadphase() const
-{
-    return mWorld->GetProfile().broadphase;
-}
-
-inline float Box2DProfile::solveTOI() const
-{
-    return mWorld->GetProfile().solveTOI;
-}
-
-inline float Box2DProfile::synchronize() const
-{
-    return mSynchronize;
-}
-
-inline float Box2DProfile::emitSignals() const
-{
-    return mEmitSignals;
-}
-
-
-/**
- * The amount of time to step through each frame in seconds.
- * By default it is 1 / 60.
- */
 inline float Box2DWorld::timeStep() const
 {
     return mTimeStep;
@@ -287,27 +337,9 @@ inline bool Box2DWorld::isRunning() const
     return mIsRunning;
 }
 
-/**
- * The number of velocity iterations used to process one step.
- * 8 by default.
- */
-inline int Box2DWorld::velocityIterations() const
+inline int Box2DWorld::subStepCount() const
 {
-    return mVelocityIterations;
-}
-
-/**
- * The number of position iterations used to process one step.
- * 3 by default.
- */
-inline int Box2DWorld::positionIterations() const
-{
-    return mPositionIterations;
-}
-
-inline bool Box2DWorld::autoClearForces() const
-{
-    return mWorld.GetAutoClearForces();
+    return mSubStepCount;
 }
 
 inline Box2DProfile *Box2DWorld::profile() const
@@ -370,25 +402,23 @@ inline QPointF Box2DWorld::toPixels(const b2Vec2 &vec) const
  */
 inline b2Vec2 Box2DWorld::toMeters(const QPointF &point) const
 {
-    return b2Vec2(point.x() * metersPerPixel(),
-                  point.y() * metersPerPixelY());
+    return {float(point.x()) * metersPerPixel(), float(point.y()) * metersPerPixelY()};
 }
 
-inline bool Box2DWorld::isSynchronizing() const
+// Keep absolute coordinates in the precision selected by the Box2D build.
+// Local offsets, dimensions and velocities always use b2Vec2.
+inline b2Pos Box2DWorld::toPosition(const QPointF &point) const
 {
-    return mSynchronizing;
+    using Scalar = decltype(b2Pos::x);
+    return {Scalar(point.x() / pixelsPerMeter()), Scalar(-point.y() / pixelsPerMeter())};
 }
 
-inline b2World &Box2DWorld::world()
+#ifdef BOX2D_DOUBLE_PRECISION
+inline QPointF Box2DWorld::toPixels(const b2Pos &position) const
 {
-    return mWorld;
+    return QPointF(position.x * pixelsPerMeter(), -position.y * pixelsPerMeter());
 }
-
-inline void Box2DWorld::clearForces()
-{
-    mWorld.ClearForces();
-}
-
+#endif
 
 /**
  * Inverts the y-axis as required for forces and velocities.
@@ -403,7 +433,7 @@ inline QPointF invertY(const b2Vec2 &vec)
  */
 inline b2Vec2 invertY(const QPointF &vec)
 {
-    return b2Vec2(vec.x(), -vec.y());
+    return {float(vec.x()), -float(vec.y())};
 }
 
 /**
@@ -411,7 +441,7 @@ inline b2Vec2 invertY(const QPointF &vec)
  */
 inline float toDegrees(float radians)
 {
-    return -radians * 180 / b2_pi;
+    return -radians * 180 / B2_PI;
 }
 
 /**
@@ -419,8 +449,7 @@ inline float toDegrees(float radians)
  */
 inline float toRadians(float degrees)
 {
-    return -degrees * b2_pi / 180;
+    return -degrees * B2_PI / 180;
 }
-
 
 #endif // BOX2DWORLD_H

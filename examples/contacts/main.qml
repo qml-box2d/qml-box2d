@@ -1,10 +1,27 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Rectangle {
+    id: screen
+    property alias debugView: debugDraw
+    property var beltPoints: []
     width: 800
     height: 600
+
+    property Item controls: DemoPanel {
+        description: "Drop a box onto the conveyor. The dots follow its contact points and the lines show the normal from the belt towards the box."
+        DemoButton {
+            width: parent.width
+            text: "Drop a box"
+            onClicked: screen.createBox(160, 200)
+        }
+        Text {
+            color: "#183650"
+            font.pixelSize: 14
+            text: "Belt contact points: " + screen.beltPoints.length
+        }
+    }
 
     function createBox(x, y) {
         return rectComponent.createObject(physicsRoot, { x: x, y: y })
@@ -27,7 +44,6 @@ Rectangle {
             property int colorIndex : 0
             property bool animateDeletion: false
 
-            property bool isBall: true
             density: 0.5
             friction: 1
             restitution: 0.2
@@ -53,14 +69,22 @@ Rectangle {
 
     World {
         id: physicsWorld
+        onStepped: {
+            const contacts = topBelt.contacts
+            if (!contacts.length)
+                return
 
-        onPreSolve: contact => {
-            var targetA = contact.fixtureA.getBody().target;
-            var targetB = contact.fixtureB.getBody().target;
-            if (targetA.isBall && contact.fixtureB === topBeltFixture)
-                contact.tangentSpeed = -3.0;
-            else if (targetB.isBall && contact.fixtureA === topBeltFixture)
-                contact.tangentSpeed = 3.0;
+            const points = []
+            for (let i = contacts.length - 1; i >= 0; --i) {
+                const manifold = contacts[i].manifold()
+                if (!manifold) {
+                    contacts.splice(i, 1)
+                    continue
+                }
+                for (const point of manifold.points)
+                    points.push({position: point.position, normal: manifold.normal})
+            }
+            screen.beltPoints = points
         }
     }
 
@@ -160,21 +184,48 @@ Rectangle {
 
         PhysicsItem {
             id: topBelt
+            property var contacts: []
             x: 65
             y: 500
             width: 600
             height: 5
             world: physicsWorld
             fixtures: Box {
-                id: topBeltFixture
+                tangentSpeed: 3
                 width: topBelt.width
                 height: topBelt.height
                 density: 0.5
+                onBeginContact: (other, contact) => topBelt.contacts.push(contact)
             }
             Rectangle {
                 anchors.fill: parent
                 color: "#000"
                 radius: 5
+            }
+        }
+        Repeater {
+            model: screen.beltPoints.length
+            delegate: Item {
+                required property int index
+                readonly property var point: screen.beltPoints[index]
+                z: 1
+                x: point.position.x
+                y: point.position.y
+                rotation: Math.atan2(point.normal.y, point.normal.x) * 180 / Math.PI
+                Rectangle {
+                    y: -1.5
+                    width: 34
+                    height: 3
+                    color: "#087a78"
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 10
+                    height: 10
+                    radius: 5
+                    color: "#36e4cc"
+                    border.color: "#10394a"
+                }
             }
         }
         Rectangle {
@@ -307,25 +358,6 @@ Rectangle {
             }
         }
 
-        Rectangle {
-            id: debugButton
-            x: 50
-            y: 10
-            width: 120
-            height: 30
-            Text {
-                text: debugDraw.visible ? "Debug view: on" : "Debug view: off"
-                anchors.centerIn: parent
-            }
-            color: "#DEDEDE"
-            border.color: "#999"
-            radius: 5
-            MouseArea {
-                anchors.fill: parent
-                onClicked: debugDraw.visible = !debugDraw.visible;
-            }
-        }
-
         Timer {
             id: rectTimer
             interval: 2000
@@ -336,6 +368,7 @@ Rectangle {
 
         DebugDraw {
             id: debugDraw
+            z: 1000
             anchors.fill: parent
             world: physicsWorld
             opacity: 0.7

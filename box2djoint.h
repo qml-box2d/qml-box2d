@@ -27,6 +27,8 @@
 #ifndef BOX2DJOINT_H
 #define BOX2DJOINT_H
 
+#include <cfloat>
+
 #include <QPointer>
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
@@ -35,7 +37,6 @@
 
 #include <box2d/box2d.h>
 
-class b2World;
 class Box2DBody;
 class Box2DWorld;
 
@@ -51,20 +52,24 @@ class Box2DJoint : public QObject, public QQmlParserStatus
     Q_PROPERTY(Box2DBody *bodyA READ bodyA WRITE setBodyA NOTIFY bodyAChanged)
     Q_PROPERTY(Box2DBody *bodyB READ bodyB WRITE setBodyB NOTIFY bodyBChanged)
 
+    Q_PROPERTY(float forceThreshold READ forceThreshold WRITE setForceThreshold NOTIFY forceThresholdChanged)
+    Q_PROPERTY(float torqueThreshold READ torqueThreshold WRITE setTorqueThreshold NOTIFY torqueThresholdChanged)
+    Q_PROPERTY(float constraintHertz READ constraintHertz WRITE setConstraintHertz NOTIFY constraintHertzChanged)
+    Q_PROPERTY(float constraintDampingRatio READ constraintDampingRatio WRITE setConstraintDampingRatio NOTIFY constraintDampingRatioChanged)
+    Q_PROPERTY(float drawScale READ drawScale WRITE setDrawScale NOTIFY drawScaleChanged)
+
 public:
-    enum JointType { // Matches b2JointType
+    enum JointType {
         UnknownJoint,
         RevoluteJoint,
         PrismaticJoint,
         DistanceJoint,
-        PulleyJoint,
-        MouseJoint,
-        GearJoint,
         WheelJoint,
         WeldJoint,
-        FrictionJoint,
-        RopeJoint,
-        MotorJoint
+        MotorJoint,
+        FilterJoint,
+        MoverJoint,
+        PogoJoint
     };
     Q_ENUM(JointType)
 
@@ -86,46 +91,68 @@ public:
 
     void nullifyJoint();
     Box2DWorld *world() const;
-    b2Joint *joint() const;
+    b2JointId joint() const { return mJoint; }
+    bool hasJoint() const { return B2_IS_NON_NULL(mJoint); }
+
+    Q_INVOKABLE void wakeBodies() const;
+    Q_INVOKABLE QPointF getReactionForce() const;
+    Q_INVOKABLE float getReactionTorque() const;
 
     // QQmlParserStatus interface
     void classBegin() override {}
     void componentComplete() override;
 
+    float forceThreshold() const { return mForceThreshold; }
+    void setForceThreshold(float value);
+
+    float torqueThreshold() const { return mTorqueThreshold; }
+    void setTorqueThreshold(float value);
+
+    float constraintHertz() const { return mConstraintHertz; }
+    void setConstraintHertz(float value);
+
+    float constraintDampingRatio() const { return mConstraintDampingRatio; }
+    void setConstraintDampingRatio(float value);
+
+    float drawScale() const { return mDrawScale; }
+    void setDrawScale(float value);
+
+    Q_INVOKABLE float getLinearSeparation() const;
+    Q_INVOKABLE float getAngularSeparation() const;
+
 protected:
-    virtual b2Joint *createJoint() = 0;
+    virtual b2JointId createJoint() = 0;
     void initializeJointDef(b2JointDef &def);
 
-    template<typename Joint, typename Calculate>
-    static void applyStiffness(Joint *wrapper, Calculate calculate,
-                               float frequencyHz, float dampingRatio)
-    {
-        if (auto joint = wrapper->joint()) {
-            float stiffness, damping;
-            calculate(stiffness, damping, frequencyHz, dampingRatio,
-                      joint->GetBodyA(), joint->GetBodyB());
-            wrapper->setStiffness(stiffness);
-            wrapper->setDamping(damping);
-        }
-    }
-
 signals:
+    void forceThresholdChanged();
+    void torqueThresholdChanged();
+    void constraintHertzChanged();
+    void constraintDampingRatioChanged();
+    void drawScaleChanged();
+    void thresholdExceeded();
     void collideConnectedChanged();
     void bodyAChanged();
     void bodyBChanged();
     void created();
 
 private:
+    bool isCharacterJoint() const { return mJointType == MoverJoint || mJointType == PogoJoint; }
+
+    float mForceThreshold = FLT_MAX;
+    float mTorqueThreshold = FLT_MAX;
+    float mConstraintHertz = 60;
+    float mConstraintDampingRatio = 2;
+    float mDrawScale = 1;
     QMetaObject::Connection mBodyACreated;
     QMetaObject::Connection mBodyBCreated;
     JointType mJointType;
     bool mCollideConnected;
     bool mComponentComplete;
-    bool mInitializePending;
     QPointer<Box2DBody> mBodyA;
     QPointer<Box2DBody> mBodyB;
     QPointer<Box2DWorld> mWorld;
-    b2Joint *mJoint;
+    b2JointId mJoint = {};
 };
 
 inline Box2DJoint::JointType Box2DJoint::jointType() const
@@ -138,24 +165,35 @@ inline bool Box2DJoint::collideConnected() const
     return mCollideConnected;
 }
 
-inline void Box2DJoint::nullifyJoint()
+class Box2DAnchoredJoint : public Box2DJoint
 {
-    mJoint = nullptr;
-}
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QPointF localAnchorA READ localAnchorA WRITE setLocalAnchorA NOTIFY localAnchorAChanged)
+    Q_PROPERTY(QPointF localAnchorB READ localAnchorB WRITE setLocalAnchorB NOTIFY localAnchorBChanged)
 
-inline b2Joint *Box2DJoint::joint() const
-{
-    return mJoint;
-}
+public:
+    using Box2DJoint::Box2DJoint;
 
+    QPointF localAnchorA() const { return mAnchorA; }
+    QPointF localAnchorB() const { return mAnchorB; }
+    void setLocalAnchorA(QPointF point);
+    void setLocalAnchorB(QPointF point);
 
-/**
- * Convenience function to get the Box2DJoint wrapping a b2Joint.
- */
-inline Box2DJoint *toBox2DJoint(b2Joint *joint)
-{
-    return reinterpret_cast<Box2DJoint*>(joint->GetUserData().pointer);
-}
+signals:
+    void localAnchorAChanged();
+    void localAnchorBChanged();
 
+protected:
+    enum AnchorMode { Coincident, Centers, Origins };
+    void initializeFrames(b2JointDef &def, AnchorMode mode = Coincident);
+    void setReference(b2JointDef &def, bool automatic, float degrees) const;
+
+private:
+    QPointF mAnchorA;
+    QPointF mAnchorB;
+    bool mDefaultAnchorA = true;
+    bool mDefaultAnchorB = true;
+};
 
 #endif // BOX2DJOINT_H

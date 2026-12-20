@@ -1,9 +1,10 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Rectangle {
     id: screen
+    property alias debugView: debugDraw
 
     width: 800
     height: 600
@@ -38,13 +39,51 @@ Rectangle {
         }
     }
 
-    Text {
-        width: parent.width
-        y:50
-        text: "Fixtures tests"
-        height: 30
-        font.pixelSize: 16
-        horizontalAlignment: Text.AlignHCenter
+    property int ballCount: 0
+    property Item controls: DemoPanel {
+        description: "Change the fixtures while the world runs. Turn on Debug view to see the gap in the blue platform."
+        DemoButton { width: parent.width; text: "Falling balls  (" + screen.ballCount + ")"; checkable: true; onToggled: ballsTimer.running = checked }
+        DemoButton { width: parent.width; text: "Resize split platform"; onClicked: {
+            dynamicTest.width = dynamicTest.width === 200 ? 300 : 200
+            dynamicTest.height = dynamicTest.width === 200 ? 30 : 50
+        } }
+        DemoButton { width: parent.width; text: "Resize static platform"; onClicked: {
+            staticTest.width = staticTest.width === 100 ? 200 : 100
+            staticTest.height = staticTest.width === 100 ? 25 : 50
+        } }
+        DemoButton { width: parent.width; text: "Change triangle"; onClicked: {
+            if (polygonTest.height === 100)
+                polygonTest.height = 200
+            else if (polygonTest.width === 100)
+                polygonTest.width = 200
+            else
+                polygonTest.width = polygonTest.height = 100
+        } }
+        DemoButton { width: parent.width; text: "Change terrain"; onClicked: ground.height = ground.height === 100 ? screen.wallMeasure : 100 }
+        ParameterSlider { id: circleSize; label: "Circle radius"; from: 20; to: 75; value: 50; unit: " px" }
+        ParameterSlider { id: rounding; label: "Corner radius"; to: 12; value: 9; unit: " px" }
+        ParameterSlider { id: endRadius; label: "Capsule radius"; from: 5; to: 30; value: 18; unit: " px" }
+    }
+
+    PhysicsItem {
+        id: capsule
+        x: 100; y: 65
+        width: 110; height: 60
+        bodyType: Body.Dynamic
+        angularVelocity: 65
+        fixtures: Capsule {
+            point1: Qt.point(30, 30)
+            point2: Qt.point(80, 30)
+            radius: endRadius.value
+            density: 1
+        }
+        Rectangle {
+            anchors.centerIn: parent
+            width: 50 + height
+            height: 2 * endRadius.value
+            radius: endRadius.value
+            color: "#7249b8"
+        }
     }
 
     World { id: physicsWorld }
@@ -166,12 +205,14 @@ Rectangle {
         fixtures: Box {
             x: 0
             y: 0
-            width: 100
-            height: 25
+            width: staticTest.width
+            height: staticTest.height
+            radius: rounding.value
         }
         Rectangle {
             anchors.fill: parent
             color: "orange"
+            radius: rounding.value
         }
     }
 
@@ -183,7 +224,7 @@ Rectangle {
         fixtures: [
             Circle {
                 id: circleShape
-                radius: 50
+                radius: circleSize.value
                 x: -circleShape.radius
                 y: -circleShape.radius
                 density: 0.9
@@ -209,6 +250,7 @@ Rectangle {
         width: 100
         height: 100
         fixtures: Polygon {
+            radius: rounding.value
             vertices: [
                 Qt.point(polygonTest.width / 2,0),
                 Qt.point(polygonTest.width,polygonTest.height),
@@ -219,53 +261,26 @@ Rectangle {
             restitution: 0.8
         }
         Canvas {
-            id: canvas
             anchors.fill: parent
+            anchors.margins: -rounding.value
             onPaint: {
-                var context = canvas.getContext("2d");
-                context.beginPath();
-                context.moveTo(parent.width / 2,0);
-                context.lineTo(0,parent.height);
-                context.lineTo(parent.width,parent.height);
-                context.lineTo(parent.width / 2,0);
-                context.fillStyle = "green";
-                context.fill();
+                const ctx = getContext("2d")
+                ctx.reset()
+                const r = rounding.value
+                ctx.beginPath()
+                ctx.moveTo(width / 2, r)
+                ctx.lineTo(r, height - r)
+                ctx.lineTo(width - r, height - r)
+                ctx.closePath()
+                ctx.fillStyle = ctx.strokeStyle = "#198747"
+                ctx.fill()
+                if (r > 0) {
+                    ctx.lineJoin = "round"
+                    ctx.lineWidth = 2 * r
+                    ctx.stroke()
+                }
             }
         }
-    }
-
-    Rectangle {
-        id: ballsButton
-        x: 50
-        y: 100
-        width: 120
-        height: 30
-        Text {
-            text: "Falling balls"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                ballsTimer.running = !ballsTimer.running;
-            }
-        }
-    }
-
-    Text {
-        id: ballsCounter
-        x: 200
-        y: 100
-        height: 30
-        width: 50
-        font.pixelSize: 13
-        horizontalAlignment: Text.AlignLeft
-        verticalAlignment: Text.AlignVCenter
-        property int count: 0
-        text: count + " balls"
     }
 
     function xPos() {
@@ -281,169 +296,13 @@ Rectangle {
             var newBox = ballComponent.createObject(screen);
             newBox.x = xPos();
             newBox.y = 50;
-            ballsCounter.count ++;
-        }
-    }
-
-    Rectangle {
-        id: dynamicTestButton
-        x: 50
-        y: 140
-        width: 120
-        height: 30
-        Text {
-            text: "Dynamic fixtures"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                if(dynamicTest.width == 300)
-                {
-                    dynamicTest.width = 200
-                    dynamicTest.height = 30
-                }
-                else
-                {
-                    dynamicTest.width = 300
-                    dynamicTest.height = 50
-                }
-            }
-        }
-
-    }
-
-    Rectangle {
-        id: staticTestButton
-        x: 50
-        y: 180
-        width: 120
-        height: 30
-        Text {
-            text: "Static fixture"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                if(staticTest.width == 200)
-                {
-                    staticTest.width = 100
-                    staticTest.height = 25
-                }
-                else
-                {
-                    staticTest.width = 200
-                    staticTest.height = 50
-                }
-            }
-        }
-
-    }
-    Rectangle {
-        id: radiusTestButton
-        x: 50
-        y: 220
-        width: 120
-        height: 30
-        Text {
-            text: "Circle"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                if (circleShape.radius == 75)
-                    circleShape.radius = 50
-                else
-                    circleShape.radius = 75
-            }
-        }
-    }
-
-    Rectangle {
-        id: polygonTestButton
-        x: 50
-        y: 260
-        width: 120
-        height: 30
-        Text {
-            text: "Polygon"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                if(polygonTest.height == 100 && polygonTest.width == 100)
-                    polygonTest.height = 200;
-                else if(polygonTest.height == 200 && polygonTest.width == 100)
-                    polygonTest.width = 200;
-                else
-                {
-                    polygonTest.height = 100;
-                    polygonTest.width = 100;
-                }
-            }
-        }
-    }
-
-    Rectangle {
-        id: chainTestButton
-        x: 50
-        y: 300
-        width: 120
-        height: 30
-        Text {
-            text: "Chain"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                if (ground.height == wallMeasure)
-                    ground.height = 100
-                else
-                    ground.height = wallMeasure
-            }
-        }
-    }
-
-    Rectangle {
-        id: debugButton
-        x: 50
-        y: 50
-        width: 120
-        height: 30
-        Text {
-            text: debugDraw.visible ? "Debug view: on" : "Debug view: off"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: debugDraw.visible = !debugDraw.visible
+            screen.ballCount++
         }
     }
 
     DebugDraw {
         id: debugDraw
+        z: 1000
         anchors.fill: parent
         world: physicsWorld
         opacity: 1

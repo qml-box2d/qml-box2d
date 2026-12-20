@@ -26,172 +26,175 @@
 
 #include "box2drevolutejoint.h"
 
-#include "box2dworld.h"
 #include "box2dbody.h"
+#include "box2dworld.h"
 
 Box2DRevoluteJoint::Box2DRevoluteJoint(QObject *parent)
-    : Box2DJoint(RevoluteJoint, parent)
-    , m_referenceAngle(0.0f)
-    , m_enableLimit(false)
-    , m_lowerAngle(0.0f)
-    , m_upperAngle(0.0f)
-    , m_enableMotor(false)
-    , m_motorSpeed(0.0f)
-    , m_maxMotorTorque(0.0f)
-    , m_defaultLocalAnchorA(true)
-    , m_defaultLocalAnchorB(true)
-    , m_defaultReferenceAngle(true)
+    : Box2DAnchoredJoint(RevoluteJoint, parent)
 {
 }
 
-void Box2DRevoluteJoint::setLocalAnchorA(const QPointF &localAnchorA)
+void Box2DRevoluteJoint::setReferenceAngle(float value)
 {
-    m_defaultLocalAnchorA = false;
-
-    if (m_localAnchorA == localAnchorA)
+    if (!qIsFinite(value) || (!mDefaultReferenceAngle && mReferenceAngle == value))
         return;
-
-    m_localAnchorA = localAnchorA;
-    emit localAnchorAChanged();
-}
-
-void Box2DRevoluteJoint::setLocalAnchorB(const QPointF &localAnchorB)
-{
-    m_defaultLocalAnchorB = false;
-
-    if (m_localAnchorB == localAnchorB)
-        return;
-
-    m_localAnchorB = localAnchorB;
-    emit localAnchorBChanged();
-}
-
-void Box2DRevoluteJoint::setReferenceAngle(float referenceAngle)
-{
-    m_defaultReferenceAngle = false;
-
-    if (m_referenceAngle == referenceAngle)
-        return;
-
-    m_referenceAngle = referenceAngle;
+    mDefaultReferenceAngle = false;
+    mReferenceAngle = value;
+    initialize();
     emit referenceAngleChanged();
 }
 
-void Box2DRevoluteJoint::setEnableLimit(bool enableLimit)
+void Box2DRevoluteJoint::setEnableLimit(bool value)
 {
-    if (m_enableLimit == enableLimit)
+    if (mEnableLimit == value)
         return;
-
-    m_enableLimit = enableLimit;
-    if (revoluteJoint())
-        revoluteJoint()->EnableLimit(enableLimit);
+    mEnableLimit = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_EnableLimit(joint(), value);
+        wakeBodies();
+    }
     emit enableLimitChanged();
 }
 
-void Box2DRevoluteJoint::setLowerAngle(float lowerAngle)
+void Box2DRevoluteJoint::setLowerAngle(float value)
 {
-    if (m_lowerAngle == lowerAngle)
+    if (!qIsFinite(value) || mLowerAngle == value)
         return;
-
-    m_lowerAngle = lowerAngle;
-    if (revoluteJoint())
-        revoluteJoint()->SetLimits(toRadians(lowerAngle),
-                                   toRadians(m_upperAngle));
+    mLowerAngle = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetLimits(joint(), toRadians(qMax(mLowerAngle, mUpperAngle)),
+                                 toRadians(qMin(mLowerAngle, mUpperAngle)));
+        wakeBodies();
+    }
     emit lowerAngleChanged();
 }
 
-void Box2DRevoluteJoint::setUpperAngle(float upperAngle)
+void Box2DRevoluteJoint::setUpperAngle(float value)
 {
-    if (m_upperAngle == upperAngle)
+    if (!qIsFinite(value) || mUpperAngle == value)
         return;
-
-    m_upperAngle = upperAngle;
-    if (revoluteJoint())
-        revoluteJoint()->SetLimits(toRadians(m_lowerAngle),
-                                   toRadians(upperAngle));
+    mUpperAngle = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetLimits(joint(), toRadians(qMax(mLowerAngle, mUpperAngle)),
+                                 toRadians(qMin(mLowerAngle, mUpperAngle)));
+        wakeBodies();
+    }
     emit upperAngleChanged();
 }
 
-void Box2DRevoluteJoint::setEnableMotor(bool enableMotor)
+void Box2DRevoluteJoint::setEnableMotor(bool value)
 {
-    if (m_enableMotor == enableMotor)
+    if (mEnableMotor == value)
         return;
-
-    m_enableMotor = enableMotor;
-    if (revoluteJoint())
-        revoluteJoint()->EnableMotor(enableMotor);
+    mEnableMotor = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_EnableMotor(joint(), value);
+        wakeBodies();
+    }
     emit enableMotorChanged();
 }
 
-void Box2DRevoluteJoint::setMotorSpeed(float motorSpeed)
+void Box2DRevoluteJoint::setMotorSpeed(float value)
 {
-    if (m_motorSpeed == motorSpeed)
+    if (!qIsFinite(value) || mMotorSpeed == value)
         return;
-
-    m_motorSpeed = motorSpeed;
-    if (revoluteJoint())
-        revoluteJoint()->SetMotorSpeed(toRadians(motorSpeed));
+    mMotorSpeed = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetTargetMotorSpeed(joint(), toRadians(value));
+        wakeBodies();
+    }
     emit motorSpeedChanged();
 }
 
-void Box2DRevoluteJoint::setMaxMotorTorque(float maxMotorTorque)
+void Box2DRevoluteJoint::setMaxMotorTorque(float value)
 {
-    if (m_maxMotorTorque == maxMotorTorque)
+    if (!qIsFinite(value) || value < 0 || mMaxMotorTorque == value)
         return;
-
-    m_maxMotorTorque = maxMotorTorque;
-    if (revoluteJoint())
-        revoluteJoint()->SetMaxMotorTorque(maxMotorTorque);
+    mMaxMotorTorque = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetMaxMotorTorque(joint(), value);
+        wakeBodies();
+    }
     emit maxMotorTorqueChanged();
-}
-
-b2Joint *Box2DRevoluteJoint::createJoint()
-{
-    b2RevoluteJointDef jointDef;
-    initializeJointDef(jointDef);
-
-    // Default localAnchorA to bodyA center
-    if (m_defaultLocalAnchorA)
-        jointDef.localAnchorA = jointDef.bodyA->GetLocalCenter();
-    else
-        jointDef.localAnchorA = world()->toMeters(m_localAnchorA);
-
-    // Default localAnchorB to the same world position as localAnchorA
-    if (m_defaultLocalAnchorB) {
-        b2Vec2 anchorA = jointDef.bodyA->GetWorldPoint(jointDef.localAnchorA);
-        jointDef.localAnchorB = jointDef.bodyB->GetLocalPoint(anchorA);
-    } else {
-        jointDef.localAnchorB = world()->toMeters(m_localAnchorB);
-    }
-
-    if (m_defaultReferenceAngle) {
-        float angleA = jointDef.bodyA->GetAngle();
-        float angleB = jointDef.bodyB->GetAngle();
-        jointDef.referenceAngle = angleB - angleA;
-    } else {
-        jointDef.referenceAngle = toRadians(m_referenceAngle);
-    }
-
-    jointDef.enableLimit = m_enableLimit;
-    jointDef.lowerAngle = toRadians(m_lowerAngle);
-    jointDef.upperAngle = toRadians(m_upperAngle);
-    jointDef.enableMotor = m_enableMotor;
-    jointDef.motorSpeed = toRadians(m_motorSpeed);
-    jointDef.maxMotorTorque = m_maxMotorTorque;
-
-    return world()->world().CreateJoint(&jointDef);
 }
 
 float Box2DRevoluteJoint::getJointAngle() const
 {
-    if (revoluteJoint())
-        return toDegrees(revoluteJoint()->GetJointAngle());
-    return 0.0;
+    return hasJoint() ? toDegrees(b2RevoluteJoint_GetCurrentAngle(joint())) : 0;
 }
 
 float Box2DRevoluteJoint::getJointSpeed() const
 {
-    if (revoluteJoint())
-        return revoluteJoint()->GetJointSpeed();
-    return 0.0;
+    return hasJoint() ? b2RevoluteJoint_GetCurrentSpeed(joint()) : 0;
+}
+
+void Box2DRevoluteJoint::setEnableSpring(bool value)
+{
+    if (mEnableSpring == value)
+        return;
+    mEnableSpring = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_EnableSpring(joint(), value);
+        wakeBodies();
+    }
+    emit enableSpringChanged();
+}
+
+void Box2DRevoluteJoint::setHertz(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mHertz == value)
+        return;
+    mHertz = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetSpringHertz(joint(), value);
+        wakeBodies();
+    }
+    emit hertzChanged();
+}
+
+void Box2DRevoluteJoint::setDampingRatio(float value)
+{
+    if (!qIsFinite(value) || value < 0 || mDampingRatio == value)
+        return;
+    mDampingRatio = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetSpringDampingRatio(joint(), value);
+        wakeBodies();
+    }
+    emit dampingRatioChanged();
+}
+
+void Box2DRevoluteJoint::setTargetAngle(float value)
+{
+    if (!qIsFinite(value) || mTargetAngle == value)
+        return;
+    mTargetAngle = value;
+    if (hasJoint()) {
+        b2RevoluteJoint_SetTargetAngle(joint(), toRadians(value));
+        wakeBodies();
+    }
+    emit targetAngleChanged();
+}
+
+float Box2DRevoluteJoint::getMotorTorque() const
+{
+    return hasJoint() ? b2RevoluteJoint_GetCurrentMotorTorque(joint()) : 0;
+}
+
+b2JointId Box2DRevoluteJoint::createJoint()
+{
+    auto def = b2DefaultRevoluteJointDef();
+    initializeFrames(def.base);
+    setReference(def.base, mDefaultReferenceAngle, mReferenceAngle);
+    def.enableSpring = mEnableSpring;
+    def.hertz = mHertz;
+    def.dampingRatio = mDampingRatio;
+    def.targetAngle = toRadians(mTargetAngle);
+    def.enableLimit = mEnableLimit;
+    def.lowerAngle = toRadians(qMax(mLowerAngle, mUpperAngle));
+    def.upperAngle = toRadians(qMin(mLowerAngle, mUpperAngle));
+    def.enableMotor = mEnableMotor;
+    def.motorSpeed = toRadians(mMotorSpeed);
+    def.maxMotorTorque = mMaxMotorTorque;
+    return b2CreateRevoluteJoint(world()->world(), &def);
 }

@@ -1,8 +1,9 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Rectangle {
+    property alias debugView: debugDraw
     width: 800
     height: 600
 
@@ -12,11 +13,11 @@ Rectangle {
         return Qt.rgba(Math.random(), Math.random(), Math.random(), Math.random());
     }
 
-    MouseJoint {
+    MotorJoint {
         id: mouseJoint
         bodyA: anchor
-        onCreated: setLinearStiffness(5, 0.8)
-        maxForce: 100
+        linearHertz: 5
+        linearDampingRatio: 0.8
     }
 
     MouseArea {
@@ -25,14 +26,17 @@ Rectangle {
 
         onPressed: {
             if (pressedBody != null) {
-                mouseJoint.maxForce = pressedBody.getMass() * 500;
-                mouseJoint.target = Qt.point(mouseX, mouseY);
+                mouseJoint.maxSpringForce = pressedBody.getMass() * 500;
+                const point = Qt.point(mouseX, mouseY)
+                mouseJoint.localAnchorA = anchor.toLocalPoint(point)
+                mouseJoint.localAnchorB = pressedBody.toLocalPoint(point)
                 mouseJoint.bodyB = pressedBody;
             }
         }
 
         onPositionChanged: {
-            mouseJoint.target = Qt.point(mouseX, mouseY);
+            if (mouseJoint.bodyB)
+                mouseJoint.localAnchorA = anchor.toLocalPoint(Qt.point(mouseX, mouseY))
         }
 
         onReleased: {
@@ -135,27 +139,9 @@ Rectangle {
         }
     }
 
-    Rectangle {
-        id: debugButton
-        x: 50
-        y: 50
-        width: 120
-        height: 30
-        Text {
-            text: debugDraw.visible ? "Debug view: on" : "Debug view: off"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: debugDraw.visible = !debugDraw.visible;
-        }
-    }
-
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         opacity: 0.75
         visible: false

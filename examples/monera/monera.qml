@@ -1,9 +1,10 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Rectangle {
     id: screen
+    property alias debugView: debugDraw
 
     property int selected: -1
 
@@ -39,6 +40,8 @@ Rectangle {
     ScreenBoundaries {}
 
     DebugDraw {
+        id: debugDraw
+        z: 1000
         world: physicsWorld
         visible: false
     }

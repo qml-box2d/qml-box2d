@@ -7,10 +7,10 @@ Group:      System/Libraries
 License:    zlib
 URL:        https://github.com/qml-box2d/qml-box2d
 Source0:    %{name}-%{version}.tar.bz2
-BuildRequires:  cmake >= 3.16
+BuildRequires:  cmake >= 3.22
 BuildRequires:  gcc-c++
 BuildRequires:  cmake(Qt6Quick) >= 6.5
-BuildRequires:  cmake(box2d) >= 2.4.1
+BuildRequires:  cmake(box2d) >= 3.2.0
 
 %description
 %{summary}.

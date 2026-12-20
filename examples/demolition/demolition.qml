@@ -1,9 +1,10 @@
 import QtQuick
-import Box2D 2.0
+import Box2D 3.0
 import "../shared"
 
 Image {
     id: screen;
+    property alias debugView: debugDraw
     width: 640; height: 360
     source: "images/background.png"
     Image {
@@ -178,13 +179,12 @@ Image {
 
 
         // Disabled as it cause a crash
-        // DebugDraw {
-        //     id: debugDraw
-        //     anchors.fill: physicsRoot
-        //     world: world
-        //     opacity: 0.75
-        //     visible: false
-        // }
+        DebugDraw {
+            id: debugDraw
+            z: 1000
+            world: physicsWorld
+            visible: false
+        }
     }
 
 

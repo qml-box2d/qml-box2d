@@ -1,4 +1,4 @@
-import Box2D 2.0
+import Box2D 3.0
 
 Body {
     id: body
@@ -17,13 +17,13 @@ Body {
     property alias y: circle.y
     property alias radius: circle.radius
 
-    signal beginContact(Fixture other)
-    signal endContact(Fixture other)
+    signal beginContact(Fixture other, contact contact)
+    signal endContact(Fixture other, contact contact)
 
     Circle {
         id: circle
 
-        onBeginContact: other => body.beginContact(other)
-        onEndContact: other => body.endContact(other)
+        onBeginContact: (other, contact) => body.beginContact(other, contact)
+        onEndContact: (other, contact) => body.endContact(other, contact)
     }
 }

@@ -1,11 +1,11 @@
 import QtQuick
-import QtQuick.Controls
-import Box2D 2.0
+import Box2D 3.0
 import QtMultimedia
 import "../shared"
 
 Rectangle {
     id: root
+    property alias debugView: debugDraw
 
     width: 800
     height: 600
@@ -53,7 +53,8 @@ Rectangle {
             width: 10
             height: 10
             radius: 5
-            color: "black"
+            property bool explosive: false
+            color: explosive ? "#e86229" : "#182b3a"
             smooth: true
 
             property Body body: circleBody
@@ -64,6 +65,19 @@ Rectangle {
                 target: bulletBall
                 world: physicsWorld
 
+                onBeginContact: (other, contact) => {
+                    if (!bulletBall.explosive || other.getBody() === canon.body)
+                        return
+                    bulletBall.explosive = false
+                    const manifold = contact.manifold()
+                    const point = manifold ? manifold.points[0].position : circleBody.getWorldCenter()
+                    physicsWorld.explode(point, blastRadius.value, strength.value, blastRadius.value / 2)
+                    flash.x = point.x - flash.radius
+                    flash.y = point.y - flash.radius
+                    burst.restart()
+                    root.explosions++
+                    bulletBall.destroy()
+                }
                 bullet: true
                 bodyType: Body.Dynamic
 
@@ -230,142 +244,68 @@ Rectangle {
         world: physicsWorld
     }
 
-    Rectangle {
-        id: debugButton
-        x: 50
-        y: 50
-        width: 120
-        height: 30
-        Text {
-            id: debugButtonText
-            text: "Debug view: off"
-            anchors.centerIn: parent
+    property int explosions: 0
+    property alias explosive: shells.checked
+
+    function aim(speed) {
+        joint.enableMotor = true
+        joint.motorSpeed = speed
+        if (speed)
+            gearSound.play()
+        else
+            gearSound.stop()
+    }
+
+    function fire() {
+        const angle = joint.getJointAngle() * Math.PI / 180
+        const muzzle = canon.body.toWorldPoint(Qt.point(canon.width + 10, 19))
+        const shot = ball.createObject(root, {
+            x: muzzle.x - 5, y: muzzle.y - 5, explosive: root.explosive
+        })
+        shot.body.applyLinearImpulseToCenter(Qt.point(power.value * Math.cos(angle),
+                                                      power.value * Math.sin(angle)))
+        shotSound.play()
+    }
+
+    property Item controls: DemoPanel {
+        description: "Hold a button to aim. Explosive shells detonate on contact. The ring marks the full-strength blast radius."
+        Row {
+            spacing: 6
+            DemoButton { width: 98; text: "Aim up"; onPressedChanged: root.aim(pressed ? -30 : 0) }
+            DemoButton { width: 98; text: "Aim down"; onPressedChanged: root.aim(pressed ? 30 : 0) }
         }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                debugDraw.visible = !debugDraw.visible;
-                debugButtonText.text = debugDraw.visible ? "Debug view: on" : "Debug view: off";
-            }
-        }
+        ParameterSlider { id: power; label: "Shot impulse"; from: 0.1; to: 5; value: 3; unit: " Ns"; stepSize: 0.1; decimals: 1 }
+        DemoButton { id: shells; width: parent.width; text: "Explosive shells"; checkable: true; checked: true }
+        ParameterSlider { id: blastRadius; label: "Blast radius"; enabled: shells.checked; from: 20; to: 220; value: 110; unit: " px" }
+        ParameterSlider { id: strength; label: "Strength"; enabled: shells.checked; from: 1; to: 15; value: 4; unit: " Ns/m" }
+        DemoButton { width: parent.width; text: "Fire"; onClicked: root.fire() }
     }
 
     Rectangle {
-        id: upButton
-        x: 50
-        y: 90
-        width: 50
-        height: 50
-        Text {
-            id: upButtonText
-            text: "up"
-            anchors.centerIn: parent
+        id: flash
+        width: blastRadius.value * 2
+        height: width
+        radius: width / 2
+        color: "#44ff9e38"
+        border.width: 3
+        border.color: "#e86229"
+        opacity: 0
+        z: 5
+        NumberAnimation {
+            id: burst
+            target: flash
+            property: "opacity"
+            from: 1
+            to: 0
+            duration: 450
         }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            acceptedButtons: Qt.LeftButton
-            anchors.fill: parent
-            onPressed: {
-                canon.fixture.density = 0.5;
-                joint.motorSpeed = -15;
-                joint.enableMotor = true;
-                upButton.color = "#AAA";
-                gearSound.play();
-            }
-            onReleased: {
-                joint.motorSpeed = 0;
-                upButton.color = "#DEDEDE";
-                gearSound.stop()
-            }
-        }
-    }
-
-    Rectangle {
-        id: downButton
-        x: 110
-        y: 90
-        width: 50
-        height: 50
-        Text {
-            id: downButtonText
-            text: "down"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            acceptedButtons: Qt.LeftButton
-            anchors.fill: parent
-            onPressed: {
-                joint.motorSpeed = 15;
-                joint.enableMotor = true;
-                downButton.color = "#AAA";
-                gearSound.play();
-            }
-            onReleased: {
-                joint.motorSpeed = 0;
-                downButton.color = "#DEDEDE";
-                gearSound.stop();
-            }
-        }
-    }
-
-    Rectangle {
-        id: shotButton
-        x: 170
-        y: 90
-        width: 50
-        height: 50
-
-        Text {
-            id: shotButtonText
-            text: "shot!"
-            anchors.centerIn: parent
-        }
-        color: "#DEDEDE"
-        border.color: "#999"
-        radius: 5
-        MouseArea {
-            acceptedButtons: Qt.LeftButton
-            anchors.fill: parent
-            onClicked: {
-                var angle = Math.abs(joint.getJointAngle());
-                var offsetX = 65 * Math.cos(angle * Math.PI / 180);
-                var offsetY = 65 * Math.sin(angle * Math.PI / 180);
-                var newBall = ball.createObject(root);
-                newBall.x = 125 + offsetX;
-                newBall.y = 500 - offsetY;
-                var impulse = power.value;
-                var impulseX = impulse * Math.cos(angle * Math.PI / 180);
-                var impulseY = impulse * Math.sin(angle * Math.PI / 180);
-                newBall.body.applyLinearImpulse(Qt.point(impulseX, -impulseY), newBall.body.getWorldCenter());
-                shotSound.play();
-            }
-        }
-    }
-
-    Slider {
-        id: power
-        from: 0.01
-        to: 5
-        value: 3
-        width: 200
-        height: 30
-        x: 230
-        y: 100
     }
 
     DebugDraw {
         id: debugDraw
+        z: 1000
         world: physicsWorld
         visible: false
-        z: 1
     }
 
     SoundEffect { id: shotSound; source: "sounds/cannon.wav" }

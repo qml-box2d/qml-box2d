@@ -4,6 +4,7 @@ import QtQuick.Window
 
 Rectangle {
     id: root
+    property alias debugView: revolute.debugView
     width: 800
     height: 600
 

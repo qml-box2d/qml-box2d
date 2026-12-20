@@ -25,109 +25,80 @@
 
 #include "box2dweldjoint.h"
 
-#include "box2dworld.h"
 #include "box2dbody.h"
+#include "box2dworld.h"
 
 Box2DWeldJoint::Box2DWeldJoint(QObject *parent)
-    : Box2DJoint(WeldJoint, parent)
-    , m_referenceAngle(0.0f)
-    , m_stiffness(0.0f)
-    , m_damping(0.0f)
-    , m_defaultLocalAnchorA(true)
-    , m_defaultLocalAnchorB(true)
-    , m_defaultReferenceAngle(true)
+    : Box2DAnchoredJoint(WeldJoint, parent)
 {
 }
 
-void Box2DWeldJoint::setLocalAnchorA(const QPointF &localAnchorA)
+void Box2DWeldJoint::setReferenceAngle(float value)
 {
-    m_defaultLocalAnchorA = false;
-
-    if (m_localAnchorA == localAnchorA)
+    if (!qIsFinite(value) || (!mDefaultReferenceAngle && mReferenceAngle == value))
         return;
-
-    m_localAnchorA = localAnchorA;
-    emit localAnchorAChanged();
-}
-
-void Box2DWeldJoint::setLocalAnchorB(const QPointF &localAnchorB)
-{
-    m_defaultLocalAnchorB = false;
-
-    if (m_localAnchorB == localAnchorB)
-        return;
-
-    m_localAnchorB = localAnchorB;
-    emit localAnchorBChanged();
-}
-
-void Box2DWeldJoint::setReferenceAngle(float referenceAngle)
-{
-    m_defaultReferenceAngle = false;
-
-    if (m_referenceAngle == referenceAngle)
-        return;
-
-    m_referenceAngle = referenceAngle;
+    mDefaultReferenceAngle = false;
+    mReferenceAngle = value;
+    initialize();
     emit referenceAngleChanged();
 }
 
-void Box2DWeldJoint::setStiffness(float stiffness)
+void Box2DWeldJoint::setLinearHertz(float value)
 {
-    if (m_stiffness == stiffness)
+    if (!qIsFinite(value) || value < 0 || mLinearHertz == value)
         return;
-
-    m_stiffness = stiffness;
-    if (weldJoint())
-        weldJoint()->SetStiffness(stiffness);
-    emit stiffnessChanged();
+    mLinearHertz = value;
+    if (hasJoint()) {
+        b2WeldJoint_SetLinearHertz(joint(), value);
+        wakeBodies();
+    }
+    emit linearHertzChanged();
 }
 
-void Box2DWeldJoint::setDamping(float damping)
+void Box2DWeldJoint::setLinearDampingRatio(float value)
 {
-    if (m_damping == damping)
+    if (!qIsFinite(value) || value < 0 || mLinearDampingRatio == value)
         return;
-
-    m_damping = damping;
-    if (weldJoint())
-        weldJoint()->SetDamping(damping);
-    emit dampingChanged();
+    mLinearDampingRatio = value;
+    if (hasJoint()) {
+        b2WeldJoint_SetLinearDampingRatio(joint(), value);
+        wakeBodies();
+    }
+    emit linearDampingRatioChanged();
 }
 
-void Box2DWeldJoint::setAngularStiffness(float frequencyHz, float dampingRatio)
+void Box2DWeldJoint::setAngularHertz(float value)
 {
-    applyStiffness(this, b2AngularStiffness, frequencyHz, dampingRatio);
+    if (!qIsFinite(value) || value < 0 || mAngularHertz == value)
+        return;
+    mAngularHertz = value;
+    if (hasJoint()) {
+        b2WeldJoint_SetAngularHertz(joint(), value);
+        wakeBodies();
+    }
+    emit angularHertzChanged();
 }
 
-b2Joint *Box2DWeldJoint::createJoint()
+void Box2DWeldJoint::setAngularDampingRatio(float value)
 {
-    b2WeldJointDef jointDef;
-    initializeJointDef(jointDef);
-
-    // Default localAnchorA to bodyA center
-    if (m_defaultLocalAnchorA)
-        jointDef.localAnchorA = jointDef.bodyA->GetLocalCenter();
-    else
-        jointDef.localAnchorA = world()->toMeters(m_localAnchorA);
-
-    // Default localAnchorB to the same world position as localAnchorA
-    if (m_defaultLocalAnchorB) {
-        b2Vec2 anchorA = jointDef.bodyA->GetWorldPoint(jointDef.localAnchorA);
-        jointDef.localAnchorB = jointDef.bodyB->GetLocalPoint(anchorA);
-    } else {
-        jointDef.localAnchorB = world()->toMeters(m_localAnchorB);
+    if (!qIsFinite(value) || value < 0 || mAngularDampingRatio == value)
+        return;
+    mAngularDampingRatio = value;
+    if (hasJoint()) {
+        b2WeldJoint_SetAngularDampingRatio(joint(), value);
+        wakeBodies();
     }
+    emit angularDampingRatioChanged();
+}
 
-    if (m_defaultReferenceAngle) {
-        float angleA = jointDef.bodyA->GetAngle();
-        float angleB = jointDef.bodyB->GetAngle();
-        jointDef.referenceAngle = angleB - angleA;
-    } else {
-        jointDef.referenceAngle = toRadians(m_referenceAngle);
-    }
-
-    jointDef.stiffness = m_stiffness;
-    jointDef.damping = m_damping;
-
-    return world()->world().CreateJoint(&jointDef);
+b2JointId Box2DWeldJoint::createJoint()
+{
+    auto def = b2DefaultWeldJointDef();
+    initializeFrames(def.base);
+    setReference(def.base, mDefaultReferenceAngle, mReferenceAngle);
+    def.linearHertz = mLinearHertz;
+    def.linearDampingRatio = mLinearDampingRatio;
+    def.angularHertz = mAngularHertz;
+    def.angularDampingRatio = mAngularDampingRatio;
+    return b2CreateWeldJoint(world()->world(), &def);
 }
