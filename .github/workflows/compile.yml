@@ -23,6 +23,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y qbs
+          # Run the distribution's Qbs with its own Qt libraries.
+          unset LD_LIBRARY_PATH QT_PLUGIN_PATH QML2_IMPORT_PATH
           qbs setup-toolchains /usr/bin/g++ gcc
           qbs setup-qt "$QT_ROOT_DIR/bin/qmake" qt6
           qbs config profiles.qt6.baseProfile gcc
@@ -47,7 +49,7 @@ jobs:
             os: windows-latest
             qt: '6.5.3'
             arch: win64_mingw
-            generator: MinGW Makefiles
+            compiler_flags: -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -68,9 +70,9 @@ jobs:
       - name: Configure CMake
         env:
           CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
-          CMAKE_GENERATOR: ${{ matrix.generator || 'Ninja' }}
+          CMAKE_GENERATOR: Ninja
           CMAKE_CXX_COMPILER_LAUNCHER: ${{ runner.os == 'Linux' && 'ccache' || '' }}
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.compiler_flags }}
 
       - name: Build
         run: cmake --build build --parallel
