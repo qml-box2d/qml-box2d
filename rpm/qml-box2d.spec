@@ -27,4 +27,5 @@ BuildRequires:  cmake(box2d) >= 2.4.1
 %cmake_install
 
 %files
+%license %{_datadir}/licenses/qmlbox2d/
 %{_libdir}/qt6/qml/Box2D/

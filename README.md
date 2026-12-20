@@ -15,13 +15,19 @@ directory to your application's import paths.
 The CMake build requires Qt 6.5 or later, CMake 3.16 or later and a C++17 compiler.
 CI tests the plugin on Qt 6.5 and 6.12. The QML import remains `Box2D 2.0`.
 
+For a Git checkout, fetch the bundled Box2D sources first. Skip this step if
+you extracted a release tarball that already contains them.
+
     git submodule update --init external/box2d
+
+Build and install from the source directory.
+
     qt-cmake -B build
     cmake --build build
     cmake --install build
 
-If you distribute the plugin with bundled Box2D, include
-`external/box2d/LICENSE` with it.
+Include the installed `COPYING` file when distributing the plugin. For
+bundled builds, also include the installed `external/box2d/LICENSE` file.
 
 Multiple CMake options exist:
 * USE_SYSTEM_BOX2D (OFF by default) to use an installed Box2D 2.x library (2.4.1 or later). You can skip the submodule step in this case.
@@ -50,6 +56,14 @@ After building the shared plugin, run the matching Qt version's test runner
 from the repository root.
 
     qmltestrunner -import build/bin/plugins -input tests
+
+### Creating a release archive
+
+Check out the release tag, initialize the Box2D submodule and run
+`python3 scripts/source-archive.py` with Python 3.9 or later. Attach the resulting
+`qml-box2d-<version>.tar.bz2` to the release. The script packages the
+committed source and the pinned Box2D revision. GitHub's automatic source
+archives omit submodule contents.
 
 ### Installing on Debian
 
