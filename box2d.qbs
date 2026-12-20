@@ -33,6 +33,12 @@ Project {
         cpp.includePaths: ["external/box2d/include", "."]
 
         Group {
+            files: ["COPYING"]
+            qbs.install: true
+            qbs.installDir: "share/licenses/qmlbox2d"
+        }
+
+        Group {
             files: ["qbs/qmldir"]
             qbs.install: true
             qbs.installDir: product.installDir
