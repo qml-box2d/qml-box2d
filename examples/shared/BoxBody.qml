@@ -18,13 +18,13 @@ Body {
     property alias width: box.width
     property alias height: box.height
 
-    signal beginContact(Fixture other)
-    signal endContact(Fixture other)
+    signal beginContact(Fixture other, contact contact)
+    signal endContact(Fixture other, contact contact)
 
     Box {
         id: box
 
-        onBeginContact: other => body.beginContact(other)
-        onEndContact: other => body.endContact(other)
+        onBeginContact: (other, contact) => body.beginContact(other, contact)
+        onEndContact: (other, contact) => body.endContact(other, contact)
     }
 }

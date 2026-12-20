@@ -18,13 +18,13 @@ Body {
     property alias prevVertex: chain.prevVertex
     property alias nextVertex: chain.nextVertex
 
-    signal beginContact(Fixture other)
-    signal endContact(Fixture other)
+    signal beginContact(Fixture other, contact contact)
+    signal endContact(Fixture other, contact contact)
 
     Chain {
         id: chain
 
-        onBeginContact: other => body.beginContact(other)
-        onEndContact: other => body.endContact(other)
+        onBeginContact: (other, contact) => body.beginContact(other, contact)
+        onEndContact: (other, contact) => body.endContact(other, contact)
     }
 }

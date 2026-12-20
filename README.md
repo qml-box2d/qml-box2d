@@ -62,6 +62,9 @@ Select a scene from the list. **Debug view** shows its physics geometry,
 and **Reset** reloads the scene with its original settings.
 
 * **Motor joint** switches the boat between spring and velocity control.
+* **Contacts** shows the contact points and normals as boxes move along
+  the conveyor. Select **Drop a box** to add another one.
+* **Cannon** detonates explosive shells at the point of contact.
 * **Character** and **Kinematic** use the same course. Walk with the left
   and right arrow keys and jump with Space or the on-screen controls.
 * **Filtering** lets you toggle a pair's collisions and drag a query circle

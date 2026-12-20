@@ -65,11 +65,12 @@ Rectangle {
                 target: bulletBall
                 world: physicsWorld
 
-                onBeginContact: other => {
+                onBeginContact: (other, contact) => {
                     if (!bulletBall.explosive || other.getBody() === canon.body)
                         return
                     bulletBall.explosive = false
-                    const point = circleBody.getWorldCenter()
+                    const manifold = contact.manifold()
+                    const point = manifold ? manifold.points[0].position : circleBody.getWorldCenter()
                     physicsWorld.explode(point, blastRadius.value, strength.value, blastRadius.value / 2)
                     flash.x = point.x - flash.radius
                     flash.y = point.y - flash.radius

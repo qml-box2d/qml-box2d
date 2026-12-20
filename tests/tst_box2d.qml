@@ -662,6 +662,13 @@ Item {
             for (let i = 0; i < 90; ++i)
                 box.world.step()
             verify(box.x > 260)
+            verify(scene.beltPoints.length > 0)
+            const point = scene.beltPoints[0]
+            fuzzyCompare(point.position.y, 500, 1)
+            comparePoint(point.normal, Qt.point(0, -1), 0.01)
+            box.bodyEnabled = false
+            box.world.step()
+            compare(scene.beltPoints.length, 0)
         }
 
         function test_jointReattachment() {
