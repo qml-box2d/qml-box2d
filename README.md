@@ -44,6 +44,15 @@ Multiple CMake options exist:
   `onCreated: setLinearStiffness(5, 0.8)` on a mouse, distance or wheel
   joint. For a weld joint, use `setAngularStiffness` instead.
 
+### Removing bodies in contact
+
+The plugin delivers `beginContact` and `endContact` after the physics step.
+Destroying a fixture or removing its body from the world can discard
+pending events. If you need `endContact`, set `body.enabled = false` and
+keep the body and its fixtures alive through the next physics step.
+This also works from a `beginContact` handler. When the world is paused,
+call `world.step()` outside the handler to deliver the events.
+
 ### Running the tests
 
 After building the shared plugin, run the matching Qt version's test runner
