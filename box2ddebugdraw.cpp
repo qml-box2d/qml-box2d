@@ -289,6 +289,9 @@ Box2DDebugDraw::Box2DDebugDraw(QQuickItem *parent) :
     mFlags(Everything)
 {
     setFlag(QQuickItem::ItemHasContents, true);
+    connect(this, &QQuickItem::visibleChanged, this, &Box2DDebugDraw::updateIfVisible);
+    connect(this, &QQuickItem::opacityChanged, this, &Box2DDebugDraw::updateIfVisible);
+    connect(this, &Box2DDebugDraw::worldChanged, this, &Box2DDebugDraw::updateIfVisible);
     setWorld(Box2DWorld::defaultWorld());
 }
 
@@ -301,6 +304,7 @@ void Box2DDebugDraw::setAxisScale(qreal axisScale)
 {
     if (mAxisScale != axisScale) {
         mAxisScale = axisScale;
+        updateIfVisible();
         emit axisScaleChanged();
     }
 }
@@ -309,6 +313,7 @@ void Box2DDebugDraw::setFlags(DebugFlags flags)
 {
     if (mFlags != flags) {
         mFlags = flags;
+        updateIfVisible();
         emit flagsChanged();
     }
 }
@@ -318,13 +323,17 @@ void Box2DDebugDraw::setWorld(Box2DWorld *world)
     if (mWorld == world)
         return;
 
-    if (mWorld)
-        disconnect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::onWorldStepped);
+    if (mWorld) {
+        disconnect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::updateIfVisible);
+        disconnect(mWorld, &QObject::destroyed, this, &Box2DDebugDraw::worldChanged);
+    }
 
     mWorld = world;
 
-    if (mWorld)
-        connect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::onWorldStepped);
+    if (mWorld) {
+        connect(mWorld, &Box2DWorld::stepped, this, &Box2DDebugDraw::updateIfVisible);
+        connect(mWorld, &QObject::destroyed, this, &Box2DDebugDraw::worldChanged);
+    }
 
     emit worldChanged();
 }
@@ -345,7 +354,7 @@ QSGNode *Box2DDebugDraw::updatePaintNode(QSGNode *oldNode, QQuickItem::UpdatePai
     return root;
 }
 
-void Box2DDebugDraw::onWorldStepped()
+void Box2DDebugDraw::updateIfVisible()
 {
     if (isVisible() && opacity() > 0)
         update();
